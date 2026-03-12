@@ -43,15 +43,20 @@ export async function createSpotifyAccount(page, payload) {
 
   // Step 1: Email
   await page.fill("#username", email);
-  await page.click('[data-encore-id="buttonPrimary"]');
+  await page.waitForTimeout(500); // Small human delay
+  
+  // Try more specific click for the first "Next" button
+  await page.click('button[data-encore-id="buttonPrimary"]');
 
   // Step 2: Password
-  await page.waitForSelector("#new-password", { state: "visible" });
-  await page.fill("#new-password", password);
-  await page.click('[data-encore-id="buttonPrimary"]');
+  // Use a more flexible wait that looks for ID or placeholder
+  await page.waitForSelector('#new-password, input[type="password"]', { state: "visible", timeout: 45000 });
+  await page.fill('#new-password', password);
+  await page.waitForTimeout(500);
+  await page.click('button[data-encore-id="buttonPrimary"]');
 
   // Step 3: Name, Date of Birth, and Gender
-  await page.waitForSelector("#displayName", { state: "visible" });
+  await page.waitForSelector("#displayName", { state: "visible", timeout: 30000 });
   await page.fill("#displayName", username);
 
   await page.fill("#day", day.toString());
@@ -71,17 +76,23 @@ export async function createSpotifyAccount(page, payload) {
   await page.click('[data-encore-id="buttonPrimary"]');
 
   // Step 4: Final Signup (Terms/Marketing page)
-  await page.waitForSelector('[data-testid="submit"]', { state: "visible" });
+  await page.waitForSelector('[data-testid="submit"]', { state: "visible", timeout: 30000 });
   await page.click('[data-testid="submit"]');
 
-  // Wait for success/navigation
-  await page.waitForLoadState("networkidle", { timeout: 30000 });
+  // Wait for navigation or success indicator (dashboard or premium page)
+  // If we are still on the signup page after 30s, it's a failure
+  await page.waitForURL((url) => !url.href.includes('signup'), { timeout: 45000 });
+
+  const finalUrl = page.url();
+  if (finalUrl.includes('signup')) {
+    throw new Error("Signup failed: Still on signup page after clicking submit.");
+  }
 
   return {
     email,
     username,
     status: "created",
-    finalUrl: page.url(),
+    finalUrl: finalUrl,
     completedAt: new Date().toISOString(),
   };
 }

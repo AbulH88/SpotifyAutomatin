@@ -29,14 +29,16 @@ export async function initDb() {
     );
   `);
 
-  // Migration: Add group_name separately
+  -- Migration: Add group_name separately
   try {
     await pool.query(`ALTER TABLE accounts ADD COLUMN IF NOT EXISTS group_name TEXT DEFAULT 'default'`);
     await pool.query(`ALTER TABLE jobs ADD COLUMN IF NOT EXISTS action TEXT DEFAULT 'login'`);
+    await pool.query(`ALTER TABLE jobs ADD COLUMN IF NOT EXISTS screenshot TEXT`);
   } catch (e) {
     console.log("[DB] Migration error:", e.message);
   }
-}
+  }
+
 
 export async function saveAccount(account) {
   await pool.query(
@@ -97,6 +99,7 @@ export async function setJobStatus(id, status, patch = {}) {
         attempts_made = COALESCE($3, attempts_made),
         result = COALESCE($4::jsonb, result),
         error = COALESCE($5, error),
+        screenshot = COALESCE($6, screenshot),
         updated_at = NOW()
       WHERE id = $1
     `,
@@ -106,6 +109,7 @@ export async function setJobStatus(id, status, patch = {}) {
       patch.attemptsMade ?? null,
       patch.result ? JSON.stringify(patch.result) : null,
       patch.error ?? null,
+      patch.screenshot ?? null,
     ],
   );
 }
@@ -121,4 +125,12 @@ export async function getJobs(limit = 100) {
 export async function getJobById(id) {
   const { rows } = await pool.query(`SELECT * FROM jobs WHERE id = $1`, [id]);
   return rows[0] ?? null;
+}
+
+export async function deleteJobs(status = null) {
+  if (status) {
+    await pool.query(`DELETE FROM jobs WHERE status = $1`, [status]);
+  } else {
+    await pool.query(`DELETE FROM jobs`);
+  }
 }

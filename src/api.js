@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import os from "node:os";
 import { randomUUID } from "node:crypto";
+import { faker } from "@faker-js/faker";
 import { config } from "./config.js";
 import { defaultJobOptions, queue, redis } from "./queue.js";
 import {
@@ -96,7 +97,6 @@ app.post("/api/jobs", async (req, res) => {
 app.post("/api/jobs/spotify-signup", async (req, res) => {
   const {
     count = 1,
-    password,
     gender = "male",
     day = 1,
     month = "01",
@@ -105,17 +105,26 @@ app.post("/api/jobs/spotify-signup", async (req, res) => {
     userGroup = "default",
   } = req.body ?? {};
 
-  if (!password) {
-    return res.status(400).json({ error: "password is required" });
+  // ENFORCE PROXY RATIO: Check available proxies first
+  const availableProxies = proxyManager.getAvailableCount(proxyGroup);
+  if (availableProxies === 0) {
+    return res.status(400).json({ error: `Zero active proxies with Score > 80% found in group '${proxyGroup}'` });
+  }
+  if (count > availableProxies) {
+    return res.status(400).json({ error: `Insufficient proxies. You requested ${count} accounts but only ${availableProxies} high-quality proxies are available in group '${proxyGroup}'.` });
   }
 
   const jobIds = [];
 
   for (let i = 0; i < count; i += 1) {
     const id = randomUUID();
-    const randomSuffix = Math.random().toString(36).substring(2, 8);
-    const email = `user_${randomSuffix}@example.com`;
-    const username = `SpotifyUser_${randomSuffix}`;
+    
+    // Generate REALISTIC data using Faker
+    const firstName = faker.person.firstName(gender === 'male' ? 'male' : 'female');
+    const lastName = faker.person.lastName();
+    const email = faker.internet.email({ firstName, lastName, provider: 'gmail.com' }).toLowerCase();
+    const username = `${firstName} ${lastName}`;
+    const password = faker.internet.password({ length: 14, memorable: true, pattern: /[A-Z0-9]/ }) + "1a!";
 
     const payload = {
       email,
@@ -254,6 +263,12 @@ app.get("/api/jobs", async (req, res) => {
   const limit = Number.parseInt(req.query.limit ?? "100", 10);
   const jobs = await getJobs(Number.isFinite(limit) ? limit : 100);
   res.json(jobs);
+});
+
+app.delete("/api/jobs", async (req, res) => {
+  const { status } = req.query;
+  await deleteJobs(status);
+  res.json({ ok: true });
 });
 
 app.get("/api/jobs/:id", async (req, res) => {

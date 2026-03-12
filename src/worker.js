@@ -22,6 +22,12 @@ const worker = new Worker(
   async (job) => {
     const { proxyGroup } = job.data;
     const proxy = proxyManager.pick(proxyGroup || null);
+    
+    // Safety check: Never run without a valid proxy
+    if (!proxy) {
+      throw new Error(`No available proxies with Score > 80% found in group: ${proxyGroup || 'default'}`);
+    }
+
     const attemptsMade = job.attemptsMade + 1;
 
     await setJobStatus(job.id, "running", { attemptsMade, error: null });
@@ -39,21 +45,28 @@ const worker = new Worker(
       const result = await browserPool.runWithContext(
         contextOptions,
         async (page) => {
-          if (job.name === "spotify-signup") {
-            const signupResult = await createSpotifyAccount(page, job.data);
-            await saveAccount({
-              email: signupResult.email,
-              password: job.data.password,
-              displayName: signupResult.username,
-              platform: "spotify",
-              groupName: job.data.userGroup,
-            });
-            return signupResult;
+          try {
+            if (job.name === "spotify-signup") {
+              const signupResult = await createSpotifyAccount(page, job.data);
+              await saveAccount({
+                email: signupResult.email,
+                password: job.data.password,
+                displayName: signupResult.username,
+                platform: "spotify",
+                groupName: job.data.userGroup,
+              });
+              return signupResult;
+            }
+            if (job.name === "spotify-play") {
+              return await playSpotifyTrack(page, job.data);
+            }
+            return await runWebsiteAction(page, job.data);
+          } catch (e) {
+            // Take screenshot on inner failure
+            const ss = await page.screenshot({ type: 'jpeg', quality: 50 }).catch(() => null);
+            e.screenshot = ss ? ss.toString('base64') : null;
+            throw e;
           }
-          if (job.name === "spotify-play") {
-            return await playSpotifyTrack(page, job.data);
-          }
-          return await runWebsiteAction(page, job.data);
         },
       );
 
@@ -71,6 +84,7 @@ const worker = new Worker(
       await setJobStatus(job.id, "retrying", {
         attemptsMade,
         error: error.message,
+        screenshot: error.screenshot || null,
       });
       throw error;
     }

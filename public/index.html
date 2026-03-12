@@ -438,8 +438,8 @@
             <div class="panel-header">
               Jobs Management
               <div class="panel-header-actions">
-                <button class="btn btn-ghost" onclick="retryAllFailed()">↩ Retry Failed</button>
-                <button class="btn btn-danger" onclick="clearCompleted()">🗑 Clear Done</button>
+                <button class="btn btn-danger" onclick="clearAllJobs()">🗑 Clear All Jobs</button>
+                <button class="btn btn-ghost" onclick="clearCompleted()">🗑 Clear Completed</button>
               </div>
             </div>
             <div class="filter-bar">
@@ -641,10 +641,6 @@
                     <div class="field">
                       <label>Save to User Group</label>
                       <input type="text" name="userGroup" placeholder="e.g. Batch_1" value="default" />
-                    </div>
-                    <div class="field">
-                      <label>Password (for all)</label>
-                      <input type="password" name="password" placeholder="Min 10 chars, 1 letter/number" required />
                     </div>
                     <div class="field">
                       <label>Gender</label>
@@ -1141,7 +1137,11 @@
         const isGrouped = document.getElementById("group-toggle").checked;
         
         let jobs = allJobs;
-        if (search) jobs = jobs.filter(j => (j.username||'').toLowerCase().includes(search) || j.id.startsWith(search));
+        if (search) jobs = jobs.filter(j => 
+          (j.username||'').toLowerCase().includes(search) || 
+          (j.target_url||'').toLowerCase().includes(search) ||
+          j.id.startsWith(search)
+        );
         if (statusF) jobs = jobs.filter(j => j.status === statusF);
 
         const thead = document.getElementById("jobs-thead");
@@ -1206,8 +1206,8 @@
 
       function expandGroup(action, target) {
         document.getElementById("group-toggle").checked = false;
-        document.getElementById("search-input").value = ""; // Clear search to show all in group
-        // Simple trick: we'll just filter by action for now
+        document.getElementById("status-filter").value = "";
+        document.getElementById("search-input").value = target; // Filter by the target URL
         renderJobs();
       }
 
@@ -1330,37 +1330,34 @@
               <span class="k">Updated</span><span class="v">${new Date(job.updated_at).toLocaleString()}</span>
             </div>
           </div>
+          ${job.screenshot ? `<div class="detail-section"><h4>Failure Screenshot</h4><img src="data:image/jpeg;base64,${job.screenshot}" style="width:100%; border:1px solid var(--border); border-radius:8px;" /></div>` : ""}
           ${job.error ? `<div class="detail-section"><h4>Error</h4><div class="detail-json" style="color:var(--danger)">${esc(job.error)}</div></div>` : ""}
           ${resultStr ? `<div class="detail-section"><h4>Result</h4><div class="detail-json">${esc(resultStr)}</div></div>` : ""}
         `;
       }
 
       /***** BULK ACTIONS *****/
-      async function retryAllFailed() {
-        const failed = allJobs.filter(j => j.status === "failed");
-        if (!failed.length) { showToast("No failed jobs to retry", "error"); return; }
-        showToast(`Requeuing ${failed.length} failed job(s)…`);
-        await Promise.all(failed.map(j =>
-          fetch("/api/jobs", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ targetUrl: j.target_url, username: j.username })
-          })
-        ));
-        await loadJobs();
-        showToast(`Requeued ${failed.length} jobs`, "success");
+      async function clearAllJobs() {
+        if (!confirm("Delete entire job history?")) return;
+        try {
+          await fetch("/api/jobs", { method: "DELETE" });
+          showToast("Job history cleared", "success");
+          loadJobs();
+        } catch (err) { showToast(err.message, "error"); }
+      }
+
+      async function clearCompleted() {
+        try {
+          await fetch("/api/jobs?status=completed", { method: "DELETE" });
+          showToast("Completed jobs cleared", "success");
+          loadJobs();
+        } catch (err) { showToast(err.message, "error"); }
       }
 
       async function submitSpotifySignup() {
         const form = document.getElementById("spotify-form");
         const data = new FormData(form);
         const count = parseInt(data.get("count")) || 1;
-        const password = data.get("password");
-
-        if (!password || password.length < 10) {
-          showToast("Password must be at least 10 characters", "error");
-          return;
-        }
 
         try {
           const res = await fetch("/api/jobs/spotify-signup", {
@@ -1368,7 +1365,6 @@
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               count,
-              password,
               gender: data.get("gender"),
               day: parseInt(data.get("day")),
               month: data.get("month"),
@@ -1385,10 +1381,6 @@
         } catch (err) {
           showToast(err.message, "error");
         }
-      }
-
-      async function clearCompleted() {
-        showToast("Clear completed — not yet wired to API. Add DELETE /api/jobs?status=completed endpoint.", "error");
       }
 
       /***** PROXIES *****/

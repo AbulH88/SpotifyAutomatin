@@ -63,12 +63,24 @@ export class ProxyManager {
       (p) =>
         p.enabled &&
         p.blockedUntil <= now &&
+        (p.ipData?.score >= 80) && // Strict Quality check
         (group == null || p.group === group),
     );
     if (!pool.length) return null;
     const idx = this.currentIndex % pool.length;
     this.currentIndex += 1;
     return pool[idx];
+  }
+
+  getAvailableCount(group = null) {
+    const now = Date.now();
+    return this.proxies.filter(
+      (p) =>
+        p.enabled &&
+        p.blockedUntil <= now &&
+        (p.ipData?.score >= 80) &&
+        (group == null || p.group === group),
+    ).length;
   }
 
   markFailure(proxy) {
