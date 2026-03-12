@@ -27,9 +27,23 @@ export async function initDb() {
       platform TEXT DEFAULT 'spotify',
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+
+    CREATE TABLE IF NOT EXISTS proxies (
+      url TEXT PRIMARY KEY,
+      group_name TEXT DEFAULT 'default',
+      enabled BOOLEAN DEFAULT true,
+      verify_status TEXT DEFAULT 'unchecked',
+      verify_ip TEXT,
+      verify_latency_ms INT,
+      ip_data JSONB,
+      fail_count INT DEFAULT 0,
+      blocked_until BIGINT DEFAULT 0,
+      verified_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
   `);
 
-  -- Migration: Add group_name separately
+  // Migration: Add group_name separately
   try {
     await pool.query(`ALTER TABLE accounts ADD COLUMN IF NOT EXISTS group_name TEXT DEFAULT 'default'`);
     await pool.query(`ALTER TABLE jobs ADD COLUMN IF NOT EXISTS action TEXT DEFAULT 'login'`);
@@ -127,10 +141,66 @@ export async function getJobById(id) {
   return rows[0] ?? null;
 }
 
-export async function deleteJobs(status = null) {
+export async function deleteJobs(filter = {}) {
+  const { status, action, targetUrl } = filter;
+  let query = `DELETE FROM jobs WHERE 1=1`;
+  const params = [];
+  let i = 1;
+
   if (status) {
-    await pool.query(`DELETE FROM jobs WHERE status = $1`, [status]);
-  } else {
-    await pool.query(`DELETE FROM jobs`);
+    query += ` AND status = $${i++}`;
+    params.push(status);
   }
+  if (action) {
+    query += ` AND action = $${i++}`;
+    params.push(action);
+  }
+  if (targetUrl) {
+    query += ` AND target_url = $${i++}`;
+    params.push(targetUrl);
+  }
+
+  await pool.query(query, params);
+}
+
+// ── PROXY DB HELPERS ──
+export async function dbGetProxies(group = null) {
+  let query = `SELECT * FROM proxies`;
+  const params = [];
+  if (group) {
+    query += ` WHERE group_name = $1`;
+    params.push(group);
+  }
+  const { rows } = await pool.query(query, params);
+  return rows;
+}
+
+export async function dbUpsertProxy(p) {
+  await pool.query(
+    `INSERT INTO proxies (url, group_name, enabled, verify_status, verify_ip, verify_latency_ms, ip_data, fail_count, blocked_until, verified_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+     ON CONFLICT (url) DO UPDATE SET
+       group_name = EXCLUDED.group_name,
+       enabled = EXCLUDED.enabled,
+       verify_status = EXCLUDED.verify_status,
+       verify_ip = EXCLUDED.verify_ip,
+       verify_latency_ms = EXCLUDED.verify_latency_ms,
+       ip_data = EXCLUDED.ip_data,
+       fail_count = EXCLUDED.fail_count,
+       blocked_until = EXCLUDED.blocked_until,
+       verified_at = EXCLUDED.verified_at`,
+    [
+      p.url, p.groupName, p.enabled, p.verifyStatus, p.verifyIp, 
+      p.verifyLatencyMs, p.ipData ? JSON.stringify(p.ipData) : null,
+      p.failCount, p.blockedUntil, p.verifiedAt
+    ]
+  );
+}
+
+export async function dbDeleteProxy(url) {
+  await pool.query(`DELETE FROM proxies WHERE url = $1`, [url]);
+}
+
+export async function dbClearAllProxies() {
+  await pool.query(`DELETE FROM proxies`);
 }

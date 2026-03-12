@@ -13,6 +13,7 @@ import {
   getAccounts,
   saveAccount,
   getAccountGroups,
+  deleteJobs,
 } from "./db.js";
 import { proxyManager } from "./proxyManager.js";
 
@@ -106,7 +107,7 @@ app.post("/api/jobs/spotify-signup", async (req, res) => {
   } = req.body ?? {};
 
   // ENFORCE PROXY RATIO: Check available proxies first
-  const availableProxies = proxyManager.getAvailableCount(proxyGroup);
+  const availableProxies = await proxyManager.getAvailableCount(proxyGroup);
   if (availableProxies === 0) {
     return res.status(400).json({ error: `Zero active proxies with Score > 80% found in group '${proxyGroup}'` });
   }
@@ -169,6 +170,15 @@ app.post("/api/jobs/spotify-play", async (req, res) => {
 
   if (!targetUrl) {
     return res.status(400).json({ error: "targetUrl is required" });
+  }
+
+  // ENFORCE PROXY RATIO
+  const availableProxies = await proxyManager.getAvailableCount(proxyGroup);
+  if (availableProxies === 0) {
+    return res.status(400).json({ error: `Zero active proxies with Score > 80% found in group '${proxyGroup}'` });
+  }
+  if (count > availableProxies) {
+    return res.status(400).json({ error: `Insufficient proxies. You requested ${count} plays but only ${availableProxies} high-quality proxies are available in group '${proxyGroup}'.` });
   }
 
   // Fetch accounts from the specific group
@@ -266,8 +276,8 @@ app.get("/api/jobs", async (req, res) => {
 });
 
 app.delete("/api/jobs", async (req, res) => {
-  const { status } = req.query;
-  await deleteJobs(status);
+  const { status, action, targetUrl } = req.query;
+  await deleteJobs({ status, action, targetUrl });
   res.json({ ok: true });
 });
 

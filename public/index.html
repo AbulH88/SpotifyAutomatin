@@ -1186,7 +1186,7 @@
               <td class="muted">${rel(g.latest)}</td>
               <td>
                 <button class="btn btn-ghost" style="padding:2px 8px; font-size:11px" onclick="expandGroup('${g.action}', '${g.target}')">Open</button>
-                <button class="btn btn-danger" style="padding:2px 8px; font-size:11px" onclick="removeGroup('${g.action}')">🗑</button>
+                <button class="btn btn-danger" style="padding:2px 8px; font-size:11px" onclick="removeGroup('${g.action}', '${g.target}')">🗑</button>
               </td>
             </tr>`;
           }).join("");
@@ -1211,8 +1211,20 @@
         renderJobs();
       }
 
-      async function removeGroup(action) {
-        showToast("Clear batch — not yet wired to group API. Use 'Clear Done' for now.", "error");
+      async function removeGroup(action, target) {
+        const label = action === 'spotify-signup' ? 'Creation Batch' : 'Playback Session';
+        if (!confirm(`STOP and DELETE all jobs in this ${label}?\n\nTarget: ${target}`)) return;
+        
+        try {
+          const url = `/api/jobs?action=${encodeURIComponent(action)}&targetUrl=${encodeURIComponent(target)}`;
+          const res = await fetch(url, { method: "DELETE" });
+          if (res.ok) {
+            showToast("Batch deleted successfully", "success");
+            loadJobs();
+          }
+        } catch (err) {
+          showToast("Failed to delete batch: " + err.message, "error");
+        }
       }
 
       function jobRow(j) {
