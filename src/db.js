@@ -18,7 +18,61 @@ export async function initDb() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+
+    CREATE TABLE IF NOT EXISTS accounts (
+      id SERIAL PRIMARY KEY,
+      email TEXT UNIQUE NOT NULL,
+      password TEXT NOT NULL,
+      display_name TEXT,
+      platform TEXT DEFAULT 'spotify',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
   `);
+
+  // Migration: Add group_name separately
+  try {
+    await pool.query(`ALTER TABLE accounts ADD COLUMN IF NOT EXISTS group_name TEXT DEFAULT 'default'`);
+    await pool.query(`ALTER TABLE jobs ADD COLUMN IF NOT EXISTS action TEXT DEFAULT 'login'`);
+  } catch (e) {
+    console.log("[DB] Migration error:", e.message);
+  }
+}
+
+export async function saveAccount(account) {
+  await pool.query(
+    `INSERT INTO accounts (email, password, display_name, platform, group_name) 
+     VALUES ($1, $2, $3, $4, $5) 
+     ON CONFLICT (email) DO UPDATE SET 
+        password = EXCLUDED.password,
+        display_name = EXCLUDED.display_name,
+        group_name = EXCLUDED.group_name`,
+    [
+      account.email,
+      account.password,
+      account.displayName,
+      account.platform || "spotify",
+      account.groupName || "default",
+    ],
+  );
+}
+
+export async function getAccounts(limit = 100, group = null) {
+  let query = `SELECT * FROM accounts`;
+  const params = [limit];
+  if (group) {
+    query += ` WHERE group_name = $2`;
+    params.push(group);
+  }
+  query += ` ORDER BY created_at DESC LIMIT $1`;
+  const { rows } = await pool.query(query, params);
+  return rows;
+}
+
+export async function getAccountGroups() {
+  const { rows } = await pool.query(
+    `SELECT DISTINCT group_name FROM accounts WHERE group_name IS NOT NULL`,
+  );
+  return rows.map((r) => r.group_name);
 }
 
 export async function createJobRecord(job) {

@@ -1,19 +1,27 @@
 import { Worker } from "bullmq";
 import { config } from "./config.js";
 import { redis } from "./queue.js";
-import { setJobStatus, initDb } from "./db.js";
+import { setJobStatus, initDb, saveAccount } from "./db.js";
 import { BrowserPool } from "./browserPool.js";
 import { proxyManager } from "./proxyManager.js";
-import { runWebsiteAction } from "./automation.js";
+import {
+  runWebsiteAction,
+  createSpotifyAccount,
+  playSpotifyTrack,
+} from "./automation.js";
 
 const browserPool = new BrowserPool();
 
 await initDb();
 
+// Load initial concurrency from Redis if it exists
+const initialConcurrency = (await redis.get("config:workerConcurrency")) || config.workerConcurrency;
+
 const worker = new Worker(
   config.queueName,
   async (job) => {
-    const proxy = proxyManager.pick();
+    const { proxyGroup } = job.data;
+    const proxy = proxyManager.pick(proxyGroup || null);
     const attemptsMade = job.attemptsMade + 1;
 
     await setJobStatus(job.id, "running", { attemptsMade, error: null });
@@ -30,7 +38,23 @@ const worker = new Worker(
 
       const result = await browserPool.runWithContext(
         contextOptions,
-        async (page) => runWebsiteAction(page, job.data),
+        async (page) => {
+          if (job.name === "spotify-signup") {
+            const signupResult = await createSpotifyAccount(page, job.data);
+            await saveAccount({
+              email: signupResult.email,
+              password: job.data.password,
+              displayName: signupResult.username,
+              platform: "spotify",
+              groupName: job.data.userGroup,
+            });
+            return signupResult;
+          }
+          if (job.name === "spotify-play") {
+            return await playSpotifyTrack(page, job.data);
+          }
+          return await runWebsiteAction(page, job.data);
+        },
       );
 
       if (proxy) proxyManager.markSuccess(proxy);
@@ -52,16 +76,35 @@ const worker = new Worker(
     }
   },
   {
-    concurrency: config.workerConcurrency,
+    concurrency: parseInt(initialConcurrency),
     connection: redis,
   },
 );
 
+// LISTEN FOR DYNAMIC UPDATES
+const subClient = redis.duplicate();
+await subClient.connect().catch(() => {}); // handle potential connection error
+subClient.subscribe("config-updates", (err) => {
+  if (err) console.error("PubSub error:", err);
+});
+
+subClient.on("message", (channel, message) => {
+  if (channel === "config-updates") {
+    try {
+      const data = JSON.parse(message);
+      if (data.workerConcurrency) {
+        console.log(`Updating worker concurrency to: ${data.workerConcurrency}`);
+        worker.concurrency = parseInt(data.workerConcurrency);
+      }
+    } catch (e) {
+      console.error("Failed to parse config update:", e);
+    }
+  }
+});
+
 worker.on("failed", async (job, err) => {
   if (!job) return;
-
-  const noMoreRetries =
-    job.attemptsMade >= (job.opts.attempts ?? config.jobAttempts);
+  const noMoreRetries = job.attemptsMade >= (job.opts.attempts ?? config.jobAttempts);
   if (noMoreRetries) {
     await setJobStatus(job.id, "failed", {
       attemptsMade: job.attemptsMade,
@@ -75,11 +118,12 @@ worker.on("error", (error) => {
 });
 
 process.on("SIGTERM", async () => {
+  await subClient.quit();
   await worker.close();
   await browserPool.close();
   process.exit(0);
 });
 
 console.log(
-  `Worker started. Queue=${config.queueName}, concurrency=${config.workerConcurrency}, pool=${config.browserPoolSize}`,
+  `Worker started. Queue=${config.queueName}, concurrency=${initialConcurrency}, pool=${config.browserPoolSize}`,
 );

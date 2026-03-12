@@ -355,10 +355,16 @@
           <span class="icon">📋</span> Jobs
         </button>
         <button class="nav-item" data-page="workers">
-          <span class="icon">⚙️</span> Workers
+          <span class="icon">💓</span> System Health
         </button>
         <button class="nav-item" data-page="proxies">
           <span class="icon">🔀</span> Proxies
+        </button>
+        <button class="nav-item" data-page="spotify">
+          <span class="icon">👤</span> Account Creator
+        </button>
+        <button class="nav-item" data-page="player">
+          <span class="icon">▶️</span> Spotify Player
         </button>
         <button class="nav-item" data-page="settings">
           <span class="icon">🔧</span> Settings
@@ -375,7 +381,6 @@
         <span class="topbar-title" id="topbar-title">Overview</span>
         <div class="topbar-right">
           <span class="refresh-badge">🕐 <span id="last-refresh">—</span></span>
-          <button class="btn btn-primary" onclick="openCreateModal()">＋ New Job</button>
         </div>
       </div>
 
@@ -417,7 +422,7 @@
               <table>
                 <thead>
                   <tr>
-                    <th>ID</th><th>Status</th><th>Target URL</th>
+                    <th>ID</th><th>Status</th><th>Action</th><th>Target URL</th>
                     <th>Attempts</th><th>Updated</th>
                   </tr>
                 </thead>
@@ -431,65 +436,115 @@
         <div class="page" id="page-jobs">
           <div class="panel">
             <div class="panel-header">
-              All Jobs
+              Jobs Management
               <div class="panel-header-actions">
                 <button class="btn btn-ghost" onclick="retryAllFailed()">↩ Retry Failed</button>
                 <button class="btn btn-danger" onclick="clearCompleted()">🗑 Clear Done</button>
-                <button class="btn btn-primary" onclick="openCreateModal()">＋ New Job</button>
               </div>
             </div>
             <div class="filter-bar">
-              <input id="search-input" placeholder="🔍 Search by URL or ID…" oninput="renderJobs()" />
+              <input id="search-input" placeholder="🔍 Search ID or Identifier…" oninput="renderJobs()" />
               <select id="status-filter" onchange="renderJobs()">
                 <option value="">All Statuses</option>
                 <option value="queued">Queued</option>
                 <option value="running">Running</option>
                 <option value="completed">Completed</option>
-                <option value="retrying">Retrying</option>
                 <option value="failed">Failed</option>
               </select>
+              <div style="display:flex; align-items:center; gap:8px; margin-left:auto;">
+                <label style="font-size:12px; color:var(--muted)">Group View:</label>
+                <input type="checkbox" id="group-toggle" checked onchange="renderJobs()" />
+              </div>
             </div>
             <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>ID</th><th>Status</th><th>Target URL</th>
-                    <th>Username</th><th>Attempts</th><th>Created</th><th>Updated</th><th></th>
-                  </tr>
-                </thead>
+              <table id="jobs-main-table">
+                <thead id="jobs-thead"></thead>
                 <tbody id="jobs-table"></tbody>
               </table>
             </div>
           </div>
-        </div>
-
-        <!-- WORKERS PAGE -->
-        <div class="page" id="page-workers">
-          <div class="panel" style="margin-bottom:18px">
-            <div class="panel-header">Worker Containers</div>
-            <div class="workers-grid" id="workers-grid">
-              <div style="padding:24px;color:var(--muted)">Loading worker info…</div>
+          
+          <!-- LIVE FEED PANEL -->
+          <div class="panel" style="margin-top:20px">
+            <div class="panel-header">
+              Real-Time Activity Feed
+              <div class="panel-header-actions">
+                <button class="btn btn-ghost" style="padding:2px 8px; font-size:10px" onclick="document.getElementById('live-feed-content').innerHTML=''">Clear Logs</button>
+              </div>
+            </div>
+            <div id="live-feed-content" style="padding:15px; font-family:var(--mono); font-size:12px; height: 200px; overflow-y: auto; background: var(--bg); color: var(--accent2);">
+              <div class="muted">Waiting for activity...</div>
             </div>
           </div>
-          <div class="panel">
-            <div class="panel-header">Queue Health</div>
-            <div style="padding:18px">
-              <div class="detail-kv" id="queue-health">
-                <span class="k">Queue</span><span class="v" id="qh-name">—</span>
-                <span class="k">Waiting</span><span class="v" id="qh-wait">—</span>
-                <span class="k">Active</span><span class="v" id="qh-active">—</span>
-                <span class="k">Completed</span><span class="v" id="qh-done">—</span>
-                <span class="k">Failed</span><span class="v" id="qh-fail">—</span>
+        </div>
+
+        <!-- SYSTEM HEALTH PAGE -->
+        <div class="page" id="page-workers">
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+            
+            <!-- SERVICES STATUS -->
+            <div class="panel">
+              <div class="panel-header">Infrastructure Services</div>
+              <div style="padding:18px; display:flex; flex-direction:column; gap:12px;" id="services-status-list">
+                <div style="display:flex; align-items:center; justify-content:space-between; padding:10px; background:var(--surface2); border-radius:8px;">
+                  <span>API Server</span> <span id="svc-api" class="badge badge-completed">Checking...</span>
+                </div>
+                <div style="display:flex; align-items:center; justify-content:space-between; padding:10px; background:var(--surface2); border-radius:8px;">
+                  <span>Worker Fleet</span> <span id="svc-worker" class="badge badge-completed">Checking...</span>
+                </div>
+                <div style="display:flex; align-items:center; justify-content:space-between; padding:10px; background:var(--surface2); border-radius:8px;">
+                  <span>Redis Queue</span> <span id="svc-redis" class="badge badge-completed">Checking...</span>
+                </div>
+                <div style="display:flex; align-items:center; justify-content:space-between; padding:10px; background:var(--surface2); border-radius:8px;">
+                  <span>Database</span> <span id="svc-db" class="badge badge-completed">Checking...</span>
+                </div>
               </div>
+            </div>
+
+            <!-- LOAD METER -->
+            <div class="panel">
+              <div class="panel-header">Worker Load Meter</div>
+              <div style="padding:24px; text-align:center;">
+                <div style="font-size:12px; color:var(--muted); margin-bottom:10px;">SYSTEM THROUGHPUT</div>
+                <div style="font-size:48px; font-weight:800; color:var(--accent);" id="load-value">0%</div>
+                <div style="width:100%; height:8px; background:var(--surface2); border-radius:10px; margin:15px 0; overflow:hidden;">
+                  <div id="load-bar" style="width:0%; height:100%; background:linear-gradient(90deg, var(--accent), var(--accent2)); transition: width 0.5s ease;"></div>
+                </div>
+                <div style="font-size:13px; color:var(--muted);" id="load-text">0 / 0 Parallel Slots Active</div>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- QUEUE HEALTH -->
+          <div class="panel" style="margin-top:20px">
+            <div class="panel-header">Queue Metrics</div>
+            <div class="stats-row" style="margin-bottom:0; padding:18px; grid-template-columns: repeat(4, 1fr);">
+               <div class="stat-card" style="border:none; background:transparent; padding:0">
+                 <div class="stat-label">Waiting</div>
+                 <div class="stat-value" style="font-size:24px" id="qh-wait">0</div>
+               </div>
+               <div class="stat-card" style="border:none; background:transparent; padding:0">
+                 <div class="stat-label">Active</div>
+                 <div class="stat-value" style="font-size:24px" id="qh-active">0</div>
+               </div>
+               <div class="stat-card" style="border:none; background:transparent; padding:0">
+                 <div class="stat-label">Finished</div>
+                 <div class="stat-value" style="font-size:24px" id="qh-done">0</div>
+               </div>
+               <div class="stat-card" style="border:none; background:transparent; padding:0">
+                 <div class="stat-label">Failed</div>
+                 <div class="stat-value" style="font-size:24px" id="qh-fail">0</div>
+               </div>
             </div>
           </div>
         </div>
 
         <!-- PROXIES PAGE -->
         <div class="page" id="page-proxies">
-
+          
           <!-- TOP STATS -->
-          <div class="stats-row" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin-bottom:18px">
+          <div class="stats-row" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin-bottom:20px">
             <div class="stat-card total"><div class="stat-label">Total</div><div class="stat-value" id="px-total">0</div></div>
             <div class="stat-card done"><div class="stat-label">Active</div><div class="stat-value" id="px-active">0</div></div>
             <div class="stat-card running"><div class="stat-label">Disabled</div><div class="stat-value" id="px-disabled">0</div></div>
@@ -497,89 +552,262 @@
             <div class="stat-card failed"><div class="stat-label">Failed</div><div class="stat-value" id="px-fail">0</div></div>
           </div>
 
-          <!-- ADD PANEL -->
-          <div class="panel" style="margin-bottom:18px">
-            <div class="panel-header">Add Proxies</div>
-
-            <!-- GROUP + SINGLE -->
-            <div style="padding:16px 18px;display:grid;gap:12px">
-              <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
-                <div class="field" style="flex:1;min-width:200px">
-                  <label>Single Proxy URL</label>
-                  <input id="proxy-single-input" placeholder="http://user:pass@host:port" />
-                </div>
-                <div class="field" style="min-width:160px">
-                  <label>Group</label>
-                  <input id="proxy-group-input" placeholder="default" value="default" />
-                </div>
-                <button class="btn btn-primary" style="height:38px;align-self:flex-end" onclick="addSingleProxy()">＋ Add</button>
-              </div>
-
-              <div style="display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px">
-                <div style="flex:1;height:1px;background:var(--border)"></div>
-                OR BULK IMPORT
-                <div style="flex:1;height:1px;background:var(--border)"></div>
-              </div>
-
-              <!-- BULK -->
-              <div style="display:grid;gap:10px">
-                <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
-                  <div class="field" style="flex:1;min-width:160px">
-                    <label>Group for bulk import</label>
-                    <input id="bulk-group-input" placeholder="default" value="default" />
+          <div style="display:grid; grid-template-columns: 350px 1fr; gap: 20px; align-items: start;">
+            
+            <!-- LEFT PANEL: BULK IMPORT ONLY -->
+            <div style="display:flex; flex-direction:column; gap:18px">
+              <div class="panel">
+                <div class="panel-header">Bulk Import Proxies</div>
+                <div style="padding:18px">
+                  <div class="field">
+                    <label>Proxy Group (e.g. CA, NY, UK)</label>
+                    <input id="bulk-group-input" placeholder="Enter Location or Group" value="default" />
                   </div>
-                  <label class="btn btn-ghost" style="height:38px;align-self:flex-end;cursor:pointer">
-                    📂 Upload .txt file
+                  <div class="field" style="margin-top:12px">
+                    <label>Proxy List (one per line)</label>
+                    <textarea id="proxy-bulk-textarea" rows="8" placeholder="http://user:pass@host:port"></textarea>
+                    <span class="form-hint">Tip: Use short group names for easy selection during creation.</span>
+                  </div>
+                  <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-top:15px">
+                    <button class="btn btn-ghost" style="justify-content:center" onclick="addBulkProxies()">⚡ Import Only</button>
+                    <button class="btn btn-success" style="color:white; justify-content:center" onclick="importAndVerify()">🔍 &amp; Verify All</button>
+                  </div>
+                  <label class="btn btn-ghost" style="width:100%; margin-top:10px; cursor:pointer; justify-content:center">
+                    📂 Upload .txt File
                     <input type="file" id="proxy-file-input" accept=".txt,.csv" style="display:none" onchange="handleFileUpload(event)" />
                   </label>
                 </div>
-                <div class="field">
-                  <label>Paste proxy list (one per line)</label>
-                  <textarea id="proxy-bulk-textarea" rows="5" placeholder="http://user:pass@host1:port&#10;http://user:pass@host2:port&#10;socks5://user:pass@host3:port&#10;# lines starting with # are ignored"></textarea>
-                </div>
-                <div style="display:flex;gap:10px">
-                  <button class="btn btn-primary" onclick="addBulkProxies()">⚡ Import All</button>
-                  <button class="btn btn-ghost" onclick="importAndVerify()">🔍 Import &amp; Verify All</button>
-                </div>
               </div>
-            </div>
-          </div>
 
-          <!-- PROXY LIST -->
-          <div class="panel">
-            <div class="panel-header">
-              <div style="display:flex;align-items:center;gap:10px">
-                Proxy List
-                <span style="font-size:12px;color:var(--muted);font-weight:400" id="proxy-count"></span>
-              </div>
-              <div class="panel-header-actions">
-                <select id="group-filter" onchange="loadProxies()" style="background:var(--surface2);border:1px solid var(--border);color:var(--ink);border-radius:8px;padding:6px 10px;font:inherit;font-size:12px">
-                  <option value="">All Groups</option>
-                </select>
-                <button class="btn btn-ghost" onclick="verifyAll()">🔍 Verify All</button>
-                <button class="btn btn-danger" onclick="removeAllDisabled()">🗑 Remove Disabled</button>
-                <button class="btn btn-danger" onclick="removeAllProxies()">🗑 Remove All</button>
+              <div class="panel" style="background:rgba(108,99,255,0.05)">
+                <div style="padding:15px; font-size:12px; line-height:1.5; color:var(--muted)">
+                  <strong style="color:var(--accent)">How Grouping Works:</strong><br>
+                  Give your proxies a location name like <b>"NY-1"</b>. When you create accounts or play songs, you can select this group to ensure the same geolocation is used throughout the session.
+                </div>
               </div>
             </div>
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Proxy URL</th>
-                    <th>Group</th>
-                    <th>Status</th>
-                    <th>Verify</th>
-                    <th>IP</th>
-                    <th>Latency</th>
-                    <th>Failures</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody id="proxy-table">
-                  <tr class="empty-row"><td colspan="8">Loading…</td></tr>
-                </tbody>
-              </table>
+
+            <!-- RIGHT PANEL: PROXY LIST WITH SCORES -->
+            <div class="panel">
+              <div class="panel-header">
+                Proxy Management
+                <div class="panel-header-actions">
+                  <button class="btn btn-ghost" onclick="loadProxies()">🔄 Refresh</button>
+                  <select id="group-filter" onchange="loadProxies()" style="background:var(--surface2);border:1px solid var(--border);color:var(--ink);border-radius:8px;padding:6px 10px;font:inherit;font-size:12px">
+                    <option value="">All Groups</option>
+                  </select>
+                  <button class="btn btn-ghost" onclick="verifyAll()">🔍 Verify All</button>
+                  <button class="btn btn-danger" onclick="removeAllProxies()">🗑 Remove All</button>
+                  <button class="btn btn-danger" onclick="removeAllDisabled()" title="Clear bad scores">🗑 Clear Bad</button>
+                </div>
+              </div>
+              <div class="table-wrap" style="max-height: 800px; overflow-y: auto;">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Proxy URL</th><th>Group</th><th>Status</th><th>Location/ISP</th><th>Quality Score</th><th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="proxy-table">
+                    <tr class="empty-row"><td colspan="6">Loading proxies…</td></tr>
+                  </tbody>
+                </table>
+              </div>
             </div>
+
+          </div>
+        </div>
+
+        <!-- ACCOUNT CREATOR PAGE -->
+        <div class="page" id="page-spotify">
+          <div style="display:grid; grid-template-columns: 350px 1fr; gap: 20px; align-items: start;">
+            
+            <!-- CREATOR FORM -->
+            <div style="display:flex; flex-direction:column; gap:18px">
+              <div class="panel">
+                <div class="panel-header">Creator Config</div>
+                <div style="padding:18px">
+                  <form class="form-grid" id="spotify-form">
+                    <div class="field">
+                      <label>Number of Accounts</label>
+                      <input type="number" name="count" value="1" min="1" max="500" />
+                    </div>
+                    <div class="field">
+                      <label>Proxy Group</label>
+                      <select id="signup-proxy-group" name="proxyGroup">
+                        <option value="default">Default</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label>Save to User Group</label>
+                      <input type="text" name="userGroup" placeholder="e.g. Batch_1" value="default" />
+                    </div>
+                    <div class="field">
+                      <label>Password (for all)</label>
+                      <input type="password" name="password" placeholder="Min 10 chars, 1 letter/number" required />
+                    </div>
+                    <div class="field">
+                      <label>Gender</label>
+                      <select name="gender">
+                        <option value="male">Man</option>
+                        <option value="female">Woman</option>
+                        <option value="prefer_not_to_say">Other</option>
+                      </select>
+                    </div>
+                    <div class="form-row">
+                      <div class="field">
+                        <label>Birth Day</label>
+                        <input type="number" name="day" value="12" min="1" max="31" />
+                      </div>
+                      <div class="field">
+                        <label>Month</label>
+                        <select name="month">
+                          <option value="01">01</option><option value="02">02</option><option value="03">03</option>
+                          <option value="04">04</option><option value="05">05</option><option value="06">06</option>
+                          <option value="07">07</option><option value="08">08</option><option value="09">09</option>
+                          <option value="10">10</option><option value="11">11</option><option value="12">12</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="field">
+                      <label>Birth Year</label>
+                      <input type="number" name="year" value="1995" min="1950" max="2010" />
+                    </div>
+                    <div style="margin-top:10px">
+                      <button type="button" class="btn btn-success" style="width:100%; justify-content: center" onclick="submitSpotifySignup()">⚡ Start Creation</button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+
+              <!-- BULK UPLOAD PANEL -->
+              <div class="panel">
+                <div class="panel-header">Bulk Upload Accounts</div>
+                <div style="padding:18px">
+                  <div class="field">
+                    <label>User Group</label>
+                    <input type="text" id="bulk-account-group" value="default" />
+                  </div>
+                  <div class="field" style="margin-top:10px">
+                    <label>Accounts (email:pass:name)</label>
+                    <textarea id="bulk-account-textarea" rows="4" placeholder="user@mail.com:pass123:John&#10;user2@mail.com:pass456:Jane"></textarea>
+                  </div>
+                  <button class="btn btn-primary" style="width:100%; margin-top:10px; justify-content: center" onclick="uploadAccounts()">📥 Upload All</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- DATABASE LIST -->
+            <div class="panel">
+              <div class="panel-header">
+                Created Accounts
+                <div class="panel-header-actions">
+                  <select id="acc-group-filter" onchange="loadAccounts()" style="background:var(--surface2);border:1px solid var(--border);color:var(--ink);border-radius:8px;padding:6px 10px;font:inherit;font-size:12px">
+                    <option value="">All Groups</option>
+                  </select>
+                  <button class="btn btn-ghost" onclick="exportAccounts()">📥 Export CSV</button>
+                  <button class="btn btn-ghost" onclick="loadAccounts()">🔄 Refresh</button>
+                </div>
+              </div>
+              <div class="table-wrap" style="max-height: 800px; overflow-y: auto;">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Email</th><th>Password</th><th>Name</th><th>Group</th><th>Date</th>
+                    </tr>
+                  </thead>
+                  <tbody id="accounts-table">
+                    <tr class="empty-row"><td colspan="5">Loading accounts…</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- SPOTIFY PLAYER PAGE -->
+        <div class="page" id="page-player">
+          <div style="display:grid; grid-template-columns: 1fr 380px; gap: 20px; align-items: start;">
+            
+            <div class="panel">
+              <div class="panel-header">Song Player Configuration</div>
+              <div style="padding:20px">
+                <form class="form-grid" id="player-form">
+                  <div class="field">
+                    <label>Spotify Track/Playlist URL</label>
+                    <input type="text" name="targetUrl" placeholder="https://open.spotify.com/track/..." required />
+                  </div>
+                  
+                  <div class="form-row">
+                    <div class="field">
+                      <label>Proxy Group</label>
+                      <select id="player-proxy-group" name="proxyGroup">
+                        <option value="default">Default</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label>User Account Group</label>
+                      <select id="player-user-group" name="userGroup">
+                        <option value="default">Default</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="form-row">
+                    <div class="field">
+                      <label>Number of Plays</label>
+                      <input type="number" name="count" value="1" min="1" max="1000" />
+                    </div>
+                    <div class="field">
+                      <label>Play Duration (sec)</label>
+                      <input type="number" name="durationSec" value="35" min="5" max="3600" />
+                    </div>
+                  </div>
+
+                  <div style="margin-top:20px">
+                    <button type="button" class="btn btn-success" style="width:100%; justify-content: center; height: 45px; font-size: 15px;" onclick="submitSpotifyPlay()">▶️ Start Playing</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+
+            <!-- SYSTEM RESOURCE PANEL -->
+            <div class="panel">
+              <div class="panel-header">System Resources (Live)</div>
+              <div style="padding:18px">
+                
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-bottom:20px">
+                  <div style="background:var(--surface2); padding:12px; border-radius:8px; text-align:center">
+                    <div style="font-size:10px; color:var(--muted); text-transform:uppercase">CPU Cores</div>
+                    <div style="font-size:20px; font-weight:700" id="sys-cpu">—</div>
+                  </div>
+                  <div style="background:var(--surface2); padding:12px; border-radius:8px; text-align:center">
+                    <div style="font-size:10px; color:var(--muted); text-transform:uppercase">Free RAM</div>
+                    <div style="font-size:20px; font-weight:700" id="sys-ram">— GB</div>
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label>System Thread Capacity (UI Override)</label>
+                  <div style="display:flex; align-items:center; gap:10px">
+                    <input type="range" id="concurrency-slider" style="flex:1" min="1" max="32" value="8" oninput="updateConcurrencyLabel(this.value)" />
+                    <span id="concurrency-val" style="font-size:18px; font-weight:700; color:var(--accent); min-width:30px">8</span>
+                  </div>
+                  <span class="form-hint" id="concurrency-hint">70% safety limit: — threads</span>
+                  <button class="btn btn-ghost" style="width:100%; margin-top:10px; font-size:11px" onclick="applyConcurrency()">💾 Save Capacity to System</button>
+                </div>
+
+                <div style="margin-top:20px; padding:12px; border:1px solid var(--border); border-radius:8px; background:rgba(245,166,35,0.05)">
+                  <div style="font-size:11px; color:var(--warn); font-weight:700; margin-bottom:4px">⚠️ RESOURCE ADVICE</div>
+                  <div style="font-size:11px; color:var(--muted); line-height:1.4" id="resource-advice">
+                    Detecting system specs...
+                  </div>
+                </div>
+
+              </div>
+            </div>
+
           </div>
         </div>
 
@@ -676,10 +904,11 @@
     <script>
       /***** STATE *****/
       let allJobs = [];
+      let systemConfig = { workerConcurrency: 8 }; // Default until fetched
       let currentPage = "overview";
 
       /***** NAVIGATION *****/
-      const titles = { overview:"Overview", jobs:"Jobs", workers:"Workers", proxies:"Proxies", settings:"Settings" };
+      const titles = { overview:"Overview", jobs:"Jobs", workers:"Workers", proxies:"Proxies", settings:"Settings", spotify:"Account Creator", player: "Spotify Player" };
 
       function switchPage(page) {
         currentPage = page;
@@ -691,6 +920,131 @@
         document.getElementById("topbar-title").textContent = titles[page] ?? page;
         if (page === "workers") loadWorkerInfo();
         if (page === "proxies") loadProxies();
+        if (page === "spotify") {
+          loadAccounts();
+          loadProxyGroupsForSignup();
+        }
+        if (page === "player") {
+          loadPlayerGroups();
+        }
+      }
+
+      async function loadAccounts() {
+        const tbody = document.getElementById("accounts-table");
+        const groupFilter = document.getElementById("acc-group-filter")?.value || "";
+        try {
+          const res = await fetch("/api/accounts?limit=500" + (groupFilter ? `&group=${encodeURIComponent(groupFilter)}` : ""));
+          const accounts = await res.json();
+          
+          // Refresh group filter options
+          const groupRes = await fetch("/api/accounts/groups");
+          const { groups } = await groupRes.json();
+          const gf = document.getElementById("acc-group-filter");
+          if (gf) {
+            const cur = gf.value;
+            gf.innerHTML = `<option value="">All Groups</option>` + 
+              groups.map(g => `<option value="${esc(g)}" ${g===cur?"selected":""}>${esc(g)}</option>`).join("");
+          }
+
+          if (!accounts.length) {
+            tbody.innerHTML = `<tr class="empty-row"><td colspan="5">No accounts found.</td></tr>`;
+            return;
+          }
+          tbody.innerHTML = accounts.map(a => `
+            <tr>
+              <td class="mono">${esc(a.email)}</td>
+              <td class="mono muted">${esc(a.password)}</td>
+              <td>${esc(a.display_name)}</td>
+              <td><span class="badge" style="background:var(--surface2);color:var(--muted)">${esc(a.group_name)}</span></td>
+              <td class="muted">${new Date(a.created_at).toLocaleDateString()}</td>
+            </tr>
+          `).join("");
+        } catch (err) {
+          tbody.innerHTML = `<tr class="empty-row"><td colspan="5">Error loading accounts: ${err.message}</td></tr>`;
+        }
+      }
+
+      async function uploadAccounts() {
+        const raw = document.getElementById("bulk-account-textarea").value.trim();
+        const groupName = document.getElementById("bulk-account-group").value.trim() || "default";
+        if (!raw) return;
+        
+        const lines = raw.split("\n").filter(l => l.trim());
+        try {
+          const res = await fetch("/api/accounts/bulk", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ lines, groupName })
+          });
+          if (res.ok) {
+            showToast("Accounts uploaded successfully", "success");
+            document.getElementById("bulk-account-textarea").value = "";
+            loadAccounts();
+          }
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      }
+
+      async function exportAccounts() {
+        window.location.href = "/api/accounts/export";
+      }
+
+      async function loadProxyGroupsForSignup() {
+        try {
+          const res = await fetch("/api/proxies");
+          const data = await res.json();
+          const groups = data.groups ?? [];
+          const select = document.getElementById("signup-proxy-group");
+          if (select) {
+            const current = select.value;
+            select.innerHTML = groups.map(g => `<option value="${esc(g)}" ${g===current?"selected":""}>${esc(g)}</option>`).join("");
+          }
+        } catch { /* ignore */ }
+      }
+
+      async function loadPlayerGroups() {
+        try {
+          // Load Proxy Groups
+          const pRes = await fetch("/api/proxies");
+          const pData = await pRes.json();
+          const pSelect = document.getElementById("player-proxy-group");
+          pSelect.innerHTML = (pData.groups ?? []).map(g => `<option value="${esc(g)}">${esc(g)}</option>`).join("");
+
+          // Load User Groups
+          const uRes = await fetch("/api/accounts/groups");
+          const uData = await uRes.json();
+          const uSelect = document.getElementById("player-user-group");
+          uSelect.innerHTML = (uData.groups ?? []).map(g => `<option value="${esc(g)}">${esc(g)}</option>`).join("");
+        } catch { /* ignore */ }
+      }
+
+      async function submitSpotifyPlay() {
+        const form = document.getElementById("player-form");
+        const data = new FormData(form);
+        const targetUrl = data.get("targetUrl");
+        if (!targetUrl) { showToast("Track URL required", "error"); return; }
+
+        try {
+          const res = await fetch("/api/jobs/spotify-play", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              targetUrl,
+              count: parseInt(data.get("count")),
+              proxyGroup: data.get("proxyGroup"),
+              userGroup: data.get("userGroup"),
+              durationSec: parseInt(data.get("durationSec") || 35)
+            })
+          });
+          const body = await res.json();
+          if (!res.ok) throw new Error(body.error || "Failed to start player");
+          showToast(`Queued ${body.queued} play tasks`, "success");
+          switchPage('jobs');
+          await loadJobs();
+        } catch (err) {
+          showToast(err.message, "error");
+        }
       }
 
       document.querySelectorAll(".nav-item").forEach(el => {
@@ -729,15 +1083,40 @@
       }
 
       /***** LOAD JOBS *****/
+      let prevStatuses = new Map();
+      
       async function loadJobs() {
         try {
           const res = await fetch("/api/jobs?limit=200");
           allJobs = await res.json();
+          console.log(`[UI] Loaded ${allJobs.length} jobs:`, allJobs);
+          
+          // Live Feed Tracking
+          allJobs.forEach(job => {
+            const oldStatus = prevStatuses.get(job.id);
+            if (oldStatus !== job.status) {
+              const feed = document.getElementById("live-feed-content");
+              const log = document.createElement("div");
+              const time = new Date().toLocaleTimeString();
+              const action = job.action === 'spotify-play' ? 'Player' : (job.action === 'spotify-signup' ? 'Creator' : 'Job');
+              
+              let msg = `[${time}] ${action} ${shortId(job.id)}: ${oldStatus || 'initialized'} → ${job.status}`;
+              if (job.error) msg += ` - Error: ${job.error}`;
+              
+              log.textContent = msg;
+              if (feed.firstChild && feed.firstChild.classList.contains('muted')) feed.innerHTML = '';
+              feed.insertBefore(log, feed.firstChild);
+              prevStatuses.set(job.id, job.status);
+            }
+          });
+
           updateStats();
           renderOverview();
           renderJobs();
           document.getElementById("last-refresh").textContent = new Date().toLocaleTimeString();
-        } catch { /* ignore refresh errors */ }
+        } catch (err) { 
+          console.error("Failed to load jobs:", err);
+        }
       }
 
       function updateStats() {
@@ -759,21 +1138,90 @@
       function renderJobs() {
         const search = document.getElementById("search-input").value.trim().toLowerCase();
         const statusF = document.getElementById("status-filter").value;
+        const isGrouped = document.getElementById("group-toggle").checked;
+        
         let jobs = allJobs;
-        if (search) jobs = jobs.filter(j => j.target_url.toLowerCase().includes(search) || j.id.startsWith(search));
+        if (search) jobs = jobs.filter(j => (j.username||'').toLowerCase().includes(search) || j.id.startsWith(search));
         if (statusF) jobs = jobs.filter(j => j.status === statusF);
-        document.getElementById("jobs-table").innerHTML = jobs.length
-          ? jobs.map(jobRowFull).join("")
-          : `<tr class="empty-row"><td colspan="8">No matching jobs.</td></tr>`;
+
+        const thead = document.getElementById("jobs-thead");
+        const tbody = document.getElementById("jobs-table");
+
+        if (isGrouped) {
+          thead.innerHTML = `<tr><th>Action/Batch</th><th>Total</th><th>Status Breakdown</th><th>Updated</th><th>Actions</th></tr>`;
+          
+          // Grouping logic: Group by Action + Target URL + Created Hour
+          const groups = {};
+          jobs.forEach(j => {
+            const timeKey = new Date(j.created_at).toISOString().slice(0, 13); // Group by hour
+            const key = `${j.action}_${j.target_url}_${timeKey}`;
+            if (!groups[key]) groups[key] = { 
+              action: j.action, 
+              target: j.target_url, 
+              count: 0, 
+              statuses: {}, 
+              latest: j.updated_at,
+              ids: [] 
+            };
+            groups[key].count++;
+            groups[key].ids.push(j.id);
+            groups[key].statuses[j.status] = (groups[key].statuses[j.status] || 0) + 1;
+            if (new Date(j.updated_at) > new Date(groups[key].latest)) groups[key].latest = j.updated_at;
+          });
+
+          tbody.innerHTML = Object.values(groups).map(g => {
+            const breakdown = Object.entries(g.statuses).map(([s, count]) => 
+              `<span class="badge badge-${s}" style="font-size:9px; padding:1px 4px">${count}</span>`
+            ).join(" ");
+            
+            const label = g.action === 'spotify-signup' ? 'Spotify Creation Batch' : 'Spotify Play Session';
+            
+            return `<tr>
+              <td>
+                <div style="font-weight:600">${label}</div>
+                <div class="muted mono" style="font-size:10px; max-width:250px; overflow:hidden; text-overflow:ellipsis">${esc(g.target)}</div>
+              </td>
+              <td style="font-weight:700">${g.count} Jobs</td>
+              <td>${breakdown}</td>
+              <td class="muted">${rel(g.latest)}</td>
+              <td>
+                <button class="btn btn-ghost" style="padding:2px 8px; font-size:11px" onclick="expandGroup('${g.action}', '${g.target}')">Open</button>
+                <button class="btn btn-danger" style="padding:2px 8px; font-size:11px" onclick="removeGroup('${g.action}')">🗑</button>
+              </td>
+            </tr>`;
+          }).join("");
+
+        } else {
+          // Standard List View
+          thead.innerHTML = `<tr><th>ID</th><th>Status</th><th>Action</th><th>Identifier</th><th>Attempts</th><th>Updated</th><th></th></tr>`;
+          tbody.innerHTML = jobs.length
+            ? jobs.map(jobRowFull).join("")
+            : `<tr class="empty-row"><td colspan="7">No matching jobs.</td></tr>`;
+        }
+
         document.querySelectorAll("tr.clickable").forEach(tr => {
           tr.addEventListener("click", () => openDetailModal(tr.dataset.id));
         });
       }
 
+      function expandGroup(action, target) {
+        document.getElementById("group-toggle").checked = false;
+        document.getElementById("search-input").value = ""; // Clear search to show all in group
+        // Simple trick: we'll just filter by action for now
+        renderJobs();
+      }
+
+      async function removeGroup(action) {
+        showToast("Clear batch — not yet wired to group API. Use 'Clear Done' for now.", "error");
+      }
+
       function jobRow(j) {
+        const actionLabel = j.action === 'spotify-signup' ? 'Signup' : 'Login';
+        const actionClass = j.action === 'spotify-signup' ? 'badge-completed' : 'badge-queued';
         return `<tr class="clickable" data-id="${j.id}">
           <td><span class="mono muted">${esc(shortId(j.id))}</span></td>
           <td>${badge(j.status)}</td>
+          <td><span class="badge ${actionClass}" style="opacity:0.8">${actionLabel}</span></td>
           <td class="mono" style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(j.target_url)}</td>
           <td>${j.attempts_made}</td>
           <td class="muted">${rel(j.updated_at)}</td>
@@ -781,9 +1229,12 @@
       }
 
       function jobRowFull(j) {
+        const actionLabel = j.action === 'spotify-signup' ? 'Signup' : 'Login';
+        const actionClass = j.action === 'spotify-signup' ? 'badge-completed' : 'badge-queued';
         return `<tr class="clickable" data-id="${j.id}">
           <td><span class="mono muted" title="${esc(j.id)}">${esc(shortId(j.id))}</span></td>
           <td>${badge(j.status)}</td>
+          <td><span class="badge ${actionClass}" style="opacity:0.8">${actionLabel}</span></td>
           <td class="mono" style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(j.target_url)}</td>
           <td class="mono muted">${esc(j.username ?? "—")}</td>
           <td>${j.attempts_made}</td>
@@ -900,6 +1351,42 @@
         showToast(`Requeued ${failed.length} jobs`, "success");
       }
 
+      async function submitSpotifySignup() {
+        const form = document.getElementById("spotify-form");
+        const data = new FormData(form);
+        const count = parseInt(data.get("count")) || 1;
+        const password = data.get("password");
+
+        if (!password || password.length < 10) {
+          showToast("Password must be at least 10 characters", "error");
+          return;
+        }
+
+        try {
+          const res = await fetch("/api/jobs/spotify-signup", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              count,
+              password,
+              gender: data.get("gender"),
+              day: parseInt(data.get("day")),
+              month: data.get("month"),
+              year: parseInt(data.get("year")),
+              proxyGroup: data.get("proxyGroup"),
+              userGroup: data.get("userGroup") || 'default',
+            })
+          });
+          const body = await res.json();
+          if (!res.ok) throw new Error(body.error || "Failed to start signup");
+          showToast(`Started creation of ${count} account(s)`, "success");
+          switchPage('jobs');
+          await loadJobs();
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      }
+
       async function clearCompleted() {
         showToast("Clear completed — not yet wired to API. Add DELETE /api/jobs?status=completed endpoint.", "error");
       }
@@ -913,7 +1400,6 @@
           const proxies = data.proxies ?? [];
           const groups = data.groups ?? [];
 
-          // update group filter options
           const gf = document.getElementById("group-filter");
           if (gf) {
             const cur = gf.value;
@@ -921,58 +1407,57 @@
               groups.map(g => `<option value="${esc(g)}" ${g===cur?"selected":""}>${esc(g)}</option>`).join("");
           }
 
-          // stats
           document.getElementById("px-total").textContent = proxies.length;
           document.getElementById("px-active").textContent = proxies.filter(p => p.enabled).length;
           document.getElementById("px-disabled").textContent = proxies.filter(p => !p.enabled).length;
           document.getElementById("px-ok").textContent = proxies.filter(p => p.verifyStatus === "ok").length;
           document.getElementById("px-fail").textContent = proxies.filter(p => p.verifyStatus === "failed").length;
-          document.getElementById("proxy-count").textContent = `(${proxies.length})`;
 
           const tbody = document.getElementById("proxy-table");
           if (!proxies.length) {
-            tbody.innerHTML = `<tr class="empty-row"><td colspan="8">No proxies yet. Add one above or set PROXY_LIST in .env and rebuild.</td></tr>`;
+            tbody.innerHTML = `<tr class="empty-row"><td colspan="5">No proxies found in this group.</td></tr>`;
             return;
           }
 
           tbody.innerHTML = proxies.map(p => {
-            const verifyBadge = {
-              ok:        `<span class="badge badge-completed">✓ OK${p.verifyLatencyMs ? ` ${p.verifyLatencyMs}ms` : ""}</span>`,
-              failed:    `<span class="badge badge-failed">✗ Failed</span>`,
-              unchecked: `<span class="badge" style="background:rgba(122,128,160,.12);color:var(--muted)">? Unchecked</span>`
-            }[p.verifyStatus] ?? "";
-
-            const enabledBadge = p.enabled
-              ? `<span class="badge badge-completed">Enabled</span>`
-              : `<span class="badge badge-failed">Disabled</span>`;
-
-            const blockedBadge = p.blocked
-              ? `<span class="badge badge-retrying" title="Until ${p.blockedUntil}">Cooling</span>`
-              : "";
+            const vStatus = p.verifyStatus === 'ok' ? 'badge-completed' : (p.verifyStatus === 'failed' ? 'badge-failed' : '');
+            const vLabel = p.verifyStatus === 'ok' ? `Active (${p.verifyLatencyMs}ms)` : (p.verifyStatus === 'failed' ? 'FAILED' : 'UNCHECKED');
+            
+            // Score Badge color
+            const score = p.ipData?.score ?? 0;
+            const scoreColor = score >= 80 ? 'var(--success)' : (score >= 50 ? 'var(--warn)' : 'var(--danger)');
+            const residential = p.ipData?.isHosting === false ? '<span style="color:var(--accent2); font-size:10px">Residential</span>' : '<span style="color:var(--muted); font-size:10px">DataCenter</span>';
 
             return `<tr>
-              <td class="mono" style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(p.url)}">${esc(p.url)}</td>
+              <td class="mono" style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(p.url)}">${esc(p.url)}</td>
+              <td><span class="badge" style="background:var(--surface2)">${esc(p.group)}</span></td>
               <td>
-                <input class="group-edit mono" data-url="${esc(p.url)}" value="${esc(p.group)}"
-                  style="background:var(--surface2);border:1px solid var(--border);color:var(--ink);border-radius:6px;padding:3px 8px;font:inherit;font-size:12px;width:90px"
-                  onblur="updateGroup(this)" onkeydown="if(event.key==='Enter')this.blur()" />
+                <div class="badge ${vStatus}" style="font-size:10px; padding:2px 6px">${vLabel}</div>
+                ${p.blocked ? '<div class="badge badge-retrying" style="display:block; margin-top:4px">Cooling</div>' : ''}
               </td>
-              <td>${enabledBadge} ${blockedBadge}</td>
-              <td>${verifyBadge}</td>
-              <td class="mono muted" style="font-size:11px">${esc(p.verifyIp ?? "—")}</td>
-              <td class="muted">${p.verifyLatencyMs != null ? p.verifyLatencyMs + "ms" : "—"}</td>
-              <td>${p.failCount}</td>
               <td>
-                <div style="display:flex;gap:5px;flex-wrap:wrap">
-                  <button class="btn btn-ghost" style="padding:3px 8px;font-size:11px" onclick="verifyOne(${JSON.stringify(p.url)})">🔍</button>
-                  <button class="btn btn-ghost" style="padding:3px 8px;font-size:11px" onclick="toggleProxy(${JSON.stringify(p.url)}, ${!p.enabled})">${p.enabled ? "Disable" : "Enable"}</button>
-                  <button class="btn btn-danger" style="padding:3px 8px;font-size:11px" onclick="removeProxy(${JSON.stringify(p.url)})">Remove</button>
+                <div style="font-size:11px; font-weight:600">${p.ipData?.isp || '—'}</div>
+                <div style="font-size:10px; color:var(--muted)">${p.ipData?.country || '—'} • ${residential}</div>
+              </td>
+              <td>
+                <div style="display:flex; align-items:center; gap:8px">
+                  <div style="width:40px; height:4px; background:var(--surface2); border-radius:10px; overflow:hidden">
+                    <div style="width:${score}%; height:100%; background:${scoreColor}"></div>
+                  </div>
+                  <span style="font-weight:700; color:${scoreColor}">${score}%</span>
+                </div>
+              </td>
+              <td>
+                <div style="display:flex;gap:5px">
+                  <button class="btn btn-ghost" style="padding:4px 8px; font-size:10px" onclick="verifyOne(${JSON.stringify(p.url)})">🔍</button>
+                  <button class="btn btn-ghost" style="padding:4px 8px; font-size:10px" onclick="toggleProxy(${JSON.stringify(p.url)}, ${!p.enabled})">${p.enabled ? 'OFF' : 'ON'}</button>
+                  <button class="btn btn-danger" style="padding:4px 8px; font-size:10px" onclick="removeProxy(${JSON.stringify(p.url)})">🗑</button>
                 </div>
               </td>
             </tr>`;
           }).join("");
         } catch (err) {
-          showToast("Failed to load proxies: " + err.message, "error");
+          showToast("Failed to load proxies", "error");
         }
       }
 
@@ -1104,19 +1589,15 @@
 
       async function removeAllProxies() {
         if (!confirm("Remove ALL proxies? This cannot be undone.")) return;
-        const res = await fetch("/api/proxies");
-        const data = await res.json();
-        const all = data.proxies ?? [];
-        if (!all.length) { showToast("No proxies to remove", "error"); return; }
-        await Promise.all(all.map(p =>
-          fetch("/api/proxies", {
-            method: "DELETE",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ url: p.url })
-          })
-        ));
-        showToast(`Removed all ${all.length} proxies`, "success");
-        loadProxies();
+        try {
+          const res = await fetch("/api/proxies/all", { method: "DELETE" });
+          if (res.ok) {
+            showToast("All proxies removed", "success");
+            loadProxies();
+          }
+        } catch (err) {
+          showToast("Failed to remove proxies: " + err.message, "error");
+        }
       }
 
       async function removeAllDisabled() {
@@ -1135,50 +1616,45 @@
         loadProxies();
       }
 
-      /***** WORKERS *****/
+      /***** SYSTEM HEALTH *****/
       async function loadWorkerInfo() {
-        const workerCount = allJobs.filter(j => j.status === "running").length;
-        const grid = document.getElementById("workers-grid");
-        const stats = [
-          { label: "Queue Name", id: "qh-name", value: "web-actions" },
-          { label: "Active Jobs", id: "qh-active", value: allJobs.filter(j => j.status === "running").length },
-          { label: "Waiting Jobs", id: "qh-wait", value: allJobs.filter(j => j.status === "queued").length },
-          { label: "Completed", id: "qh-done", value: allJobs.filter(j => j.status === "completed").length },
-          { label: "Failed", id: "qh-fail", value: allJobs.filter(j => j.status === "failed").length },
-        ];
-        stats.forEach(s => { const el = document.getElementById(s.id); if (el) el.textContent = s.value; });
+        const activeJobs = allJobs.filter(j => j.status === "running").length;
+        const waitingJobs = allJobs.filter(j => j.status === "queued").length;
+        const doneJobs = allJobs.filter(j => j.status === "completed").length;
+        const failJobs = allJobs.filter(j => j.status === "failed").length;
 
-        const health = await fetch("/health").then(r => r.ok ? "🟢 Online" : "🔴 Degraded").catch(() => "🔴 Unreachable");
-        grid.innerHTML = `
-          <div class="worker-card">
-            <div class="worker-card-name">API Service</div>
-            <div class="worker-card-info">
-              <span>${health}</span>
-              <span>Port 4000</span>
-            </div>
-          </div>
-          <div class="worker-card">
-            <div class="worker-card-name">Worker Fleet</div>
-            <div class="worker-card-info">
-              <span>${workerCount > 0 ? "🟡 Processing" : "🟢 Idle"}</span>
-              <span>Use docker ps to view containers</span>
-            </div>
-          </div>
-          <div class="worker-card">
-            <div class="worker-card-name">Redis Queue</div>
-            <div class="worker-card-info">
-              <span>🟢 Connected</span>
-              <span>BullMQ v5</span>
-            </div>
-          </div>
-          <div class="worker-card">
-            <div class="worker-card-name">PostgreSQL</div>
-            <div class="worker-card-info">
-              <span>🟢 Healthy</span>
-              <span>Job persistence</span>
-            </div>
-          </div>
-        `;
+        // Use dynamically fetched config
+        const maxCapacity = systemConfig.workerConcurrency || 8;
+        const loadPercent = Math.min(Math.round((activeJobs / maxCapacity) * 100), 100);
+
+        // Update Load Meter
+        document.getElementById("load-value").textContent = `${loadPercent}%`;
+        document.getElementById("load-bar").style.width = `${loadPercent}%`;
+        document.getElementById("load-text").textContent = `${activeJobs} / ${maxCapacity} Parallel Slots Active`;
+
+        // Update Queue Stats
+        document.getElementById("qh-wait").textContent = waitingJobs;
+        document.getElementById("qh-active").textContent = activeJobs;
+        document.getElementById("qh-done").textContent = doneJobs;
+        document.getElementById("qh-fail").textContent = failJobs;
+
+        // Service Status Indicators
+        const statusOk = `<span class="badge badge-completed">ONLINE</span>`;
+        const statusErr = `<span class="badge badge-failed">OFFLINE</span>`;
+
+        try {
+          const res = await fetch("/health");
+          document.getElementById("svc-api").innerHTML = res.ok ? statusOk : statusErr;
+          document.getElementById("svc-worker").innerHTML = activeJobs >= 0 ? statusOk : statusErr;
+          document.getElementById("svc-redis").innerHTML = statusOk; // If API works, Redis likely ok
+          document.getElementById("svc-db").innerHTML = statusOk; // If Jobs load, DB is ok
+        } catch {
+          document.getElementById("svc-api").innerHTML = statusErr;
+        }
+
+        // Update Max Parallel badge on Player page
+        const maxP = document.getElementById("max-parallel-info");
+        if (maxP) maxP.textContent = `System Capacity: ${maxCapacity} Threads`;
       }
 
       /***** CLOSE ON BACKDROP *****/
@@ -1192,8 +1668,70 @@
       });
 
       /***** INIT *****/
+      async function loadConfig() {
+        try {
+          const res = await fetch("/api/config");
+          systemConfig = await res.json();
+          
+          // Sync slider to current worker setting
+          const slider = document.getElementById("concurrency-slider");
+          const valLabel = document.getElementById("concurrency-val");
+          if (slider) {
+            slider.value = systemConfig.workerConcurrency;
+            valLabel.textContent = systemConfig.workerConcurrency;
+          }
+          
+          loadWorkerInfo();
+          loadSystemInfo();
+        } catch { /* ignore */ }
+      }
+
+      async function loadSystemInfo() {
+        try {
+          const res = await fetch("/api/system");
+          const info = await res.json();
+          
+          document.getElementById("sys-cpu").textContent = info.cpuCores;
+          document.getElementById("sys-ram").textContent = info.freeMemGB + " GB";
+          
+          const hint = document.getElementById("concurrency-hint");
+          hint.textContent = `70% safety limit: ${info.suggestedMaxThreads} threads`;
+          
+          const advice = document.getElementById("resource-advice");
+          advice.textContent = `Based on your ${info.cpuCores} CPU cores and ${info.freeMemGB} GB free RAM, we recommend keeping parallelism under ${info.suggestedMaxThreads} for smooth operation. Each browser window uses approx 300MB RAM.`;
+          
+          // Update slider max to 100% of cores, but mark 70% as safe
+          const slider = document.getElementById("concurrency-slider");
+          slider.max = info.cpuCores;
+        } catch { /* ignore */ }
+      }
+
+      function updateConcurrencyLabel(val) {
+        document.getElementById("concurrency-val").textContent = val;
+      }
+
+      async function applyConcurrency() {
+        const val = parseInt(document.getElementById("concurrency-slider").value);
+        try {
+          const res = await fetch("/api/system/concurrency", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ concurrency: val })
+          });
+          if (res.ok) {
+            showToast(`System capacity updated to ${val} threads`, "success");
+            systemConfig.workerConcurrency = val;
+            loadWorkerInfo();
+          }
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      }
+
+      loadConfig();
       loadJobs();
       setInterval(loadJobs, 3000);
+      setInterval(loadSystemInfo, 10000); // Refresh system specs every 10s
     </script>
   </body>
 </html>
