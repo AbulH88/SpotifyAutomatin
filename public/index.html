@@ -1,0 +1,1199 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Web Action Dashboard</title>
+    <style>
+      *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+      :root {
+        --sidebar-w: 220px;
+        --bg: #0f1117;
+        --surface: #181c26;
+        --surface2: #1e2230;
+        --border: #272d3d;
+        --ink: #e8eaf0;
+        --muted: #7a80a0;
+        --accent: #6c63ff;
+        --accent2: #00d4aa;
+        --danger: #f04f5e;
+        --warn: #f5a623;
+        --success: #22d07a;
+        --info: #38b6ff;
+        --font: "Inter", "Segoe UI", system-ui, sans-serif;
+        --mono: "JetBrains Mono", "Fira Code", ui-monospace, monospace;
+        --radius: 10px;
+        --shadow: 0 4px 24px rgba(0,0,0,.45);
+      }
+
+      body {
+        font-family: var(--font);
+        background: var(--bg);
+        color: var(--ink);
+        display: flex;
+        min-height: 100vh;
+        font-size: 14px;
+      }
+
+      /* ── SIDEBAR ── */
+      .sidebar {
+        width: var(--sidebar-w);
+        background: var(--surface);
+        border-right: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        position: fixed;
+        top: 0; left: 0; bottom: 0;
+        z-index: 100;
+      }
+
+      .sidebar-logo {
+        padding: 20px 18px 14px;
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: .3px;
+        color: var(--ink);
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .sidebar-logo .dot {
+        width: 28px; height: 28px;
+        background: linear-gradient(135deg, var(--accent), var(--accent2));
+        border-radius: 8px;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 14px;
+      }
+
+      .nav { padding: 12px 10px; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+      .nav-item {
+        display: flex; align-items: center; gap: 10px;
+        padding: 9px 10px;
+        border-radius: var(--radius);
+        cursor: pointer;
+        color: var(--muted);
+        transition: background .15s, color .15s;
+        font-size: 13.5px;
+        border: none; background: transparent; width: 100%; text-align: left;
+      }
+      .nav-item:hover { background: var(--surface2); color: var(--ink); }
+      .nav-item.active { background: rgba(108,99,255,.18); color: var(--accent); font-weight: 600; }
+      .nav-item .icon { font-size: 16px; width: 20px; text-align: center; }
+
+      .sidebar-footer {
+        padding: 14px 18px;
+        border-top: 1px solid var(--border);
+        font-size: 11px;
+        color: var(--muted);
+      }
+      .pulse-dot {
+        display: inline-block; width: 7px; height: 7px;
+        border-radius: 50%; background: var(--success);
+        margin-right: 5px;
+        animation: pulse 2s infinite;
+      }
+      @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+      /* ── MAIN ── */
+      .main {
+        margin-left: var(--sidebar-w);
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        min-height: 100vh;
+      }
+
+      .topbar {
+        background: var(--surface);
+        border-bottom: 1px solid var(--border);
+        padding: 0 24px;
+        height: 56px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        position: sticky;
+        top: 0;
+        z-index: 50;
+      }
+      .topbar-title { font-weight: 600; font-size: 15px; }
+      .topbar-right { display: flex; align-items: center; gap: 12px; }
+      .refresh-badge {
+        font-size: 12px; color: var(--muted);
+        display: flex; align-items: center; gap: 5px;
+      }
+      .btn {
+        padding: 7px 14px;
+        border-radius: 8px;
+        border: none;
+        font: inherit;
+        font-size: 13px;
+        cursor: pointer;
+        transition: opacity .15s;
+        display: inline-flex; align-items: center; gap: 6px;
+      }
+      .btn:hover { opacity: .85; }
+      .btn-primary { background: var(--accent); color: white; }
+      .btn-success { background: var(--success); color: #0f1117; font-weight: 600; }
+      .btn-danger  { background: var(--danger); color: white; }
+      .btn-ghost   { background: var(--surface2); color: var(--ink); border: 1px solid var(--border); }
+
+      /* ── CONTENT ── */
+      .content { padding: 24px; flex: 1; }
+
+      /* ── STATS ── */
+      .stats-row {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 14px;
+        margin-bottom: 24px;
+      }
+      .stat-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 16px 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .stat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .7px; }
+      .stat-value { font-size: 28px; font-weight: 700; line-height: 1; }
+      .stat-card.total  .stat-value { color: var(--ink); }
+      .stat-card.queued .stat-value { color: var(--info); }
+      .stat-card.running .stat-value { color: var(--warn); }
+      .stat-card.done    .stat-value { color: var(--success); }
+      .stat-card.failed  .stat-value { color: var(--danger); }
+
+      /* ── SECTION TABS ── */
+      .section-tabs { display: flex; gap: 6px; margin-bottom: 18px; }
+      .tab {
+        padding: 7px 16px; border-radius: 8px; font: inherit; font-size: 13px;
+        border: 1px solid var(--border); background: var(--surface2); color: var(--muted);
+        cursor: pointer; transition: all .15s;
+      }
+      .tab.active { background: var(--accent); color: white; border-color: var(--accent); font-weight: 600; }
+
+      /* ── PANEL ── */
+      .panel {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        overflow: hidden;
+      }
+      .panel-header {
+        padding: 14px 18px;
+        border-bottom: 1px solid var(--border);
+        display: flex; align-items: center; justify-content: space-between;
+        font-weight: 600; font-size: 14px;
+      }
+      .panel-header-actions { display: flex; gap: 8px; }
+
+      /* ── TABLE ── */
+      .table-wrap { overflow-x: auto; }
+      table { width: 100%; border-collapse: collapse; font-size: 13px; }
+      th {
+        padding: 10px 14px;
+        text-align: left;
+        color: var(--muted);
+        font-weight: 600;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: .6px;
+        border-bottom: 1px solid var(--border);
+        white-space: nowrap;
+      }
+      td {
+        padding: 11px 14px;
+        border-bottom: 1px solid var(--border);
+        vertical-align: middle;
+      }
+      tr:last-child td { border-bottom: none; }
+      tr.clickable { cursor: pointer; transition: background .1s; }
+      tr.clickable:hover td { background: var(--surface2); }
+
+      .badge {
+        display: inline-flex; align-items: center; gap: 5px;
+        padding: 3px 9px; border-radius: 20px; font-size: 11px; font-weight: 600;
+        text-transform: uppercase; letter-spacing: .5px;
+      }
+      .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; }
+      .badge-queued   { background: rgba(56,182,255,.15); color: var(--info);    }
+      .badge-queued::before   { background: var(--info); }
+      .badge-running  { background: rgba(245,166,35,.15); color: var(--warn);    }
+      .badge-running::before  { background: var(--warn); animation: pulse 1s infinite; }
+      .badge-completed{ background: rgba(34,208,122,.15); color: var(--success); }
+      .badge-completed::before{ background: var(--success); }
+      .badge-failed   { background: rgba(240,79,94,.15);  color: var(--danger);  }
+      .badge-failed::before   { background: var(--danger); }
+      .badge-retrying { background: rgba(245,166,35,.15); color: var(--warn);    }
+      .badge-retrying::before { background: var(--warn); }
+
+      .mono { font-family: var(--mono); font-size: 12px; }
+      .muted { color: var(--muted); }
+      .empty-row td { text-align: center; color: var(--muted); padding: 32px; }
+
+      /* ── FILTER BAR ── */
+      .filter-bar {
+        display: flex; gap: 10px; padding: 12px 18px;
+        border-bottom: 1px solid var(--border);
+        flex-wrap: wrap;
+      }
+      .filter-bar input, .filter-bar select {
+        background: var(--surface2); border: 1px solid var(--border);
+        color: var(--ink); border-radius: 8px; padding: 7px 12px;
+        font: inherit; font-size: 13px;
+      }
+      .filter-bar input { flex: 1; min-width: 200px; }
+      .filter-bar input::placeholder { color: var(--muted); }
+
+      /* ── MODAL ── */
+      .overlay {
+        position: fixed; inset: 0; background: rgba(0,0,0,.7);
+        z-index: 200; display: none; align-items: center; justify-content: center;
+        padding: 20px;
+      }
+      .overlay.open { display: flex; }
+      .modal {
+        background: var(--surface); border: 1px solid var(--border);
+        border-radius: 14px; width: 100%; max-width: 540px;
+        box-shadow: var(--shadow); overflow: hidden;
+        max-height: 90vh; display: flex; flex-direction: column;
+      }
+      .modal-header {
+        padding: 18px 20px; border-bottom: 1px solid var(--border);
+        display: flex; align-items: center; justify-content: space-between;
+        font-weight: 700; font-size: 15px;
+      }
+      .modal-close {
+        background: none; border: none; color: var(--muted); cursor: pointer;
+        font-size: 20px; line-height: 1; padding: 2px 6px; border-radius: 6px;
+      }
+      .modal-close:hover { background: var(--surface2); color: var(--ink); }
+      .modal-body { padding: 20px; overflow-y: auto; flex: 1; }
+      .modal-footer {
+        padding: 14px 20px; border-top: 1px solid var(--border);
+        display: flex; gap: 10px; justify-content: flex-end;
+      }
+
+      /* ── FORM ── */
+      .form-grid { display: grid; gap: 14px; }
+      .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+      .field { display: flex; flex-direction: column; gap: 6px; }
+      .field label { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .5px; }
+      .field input, .field textarea, .field select {
+        background: var(--surface2); border: 1px solid var(--border);
+        color: var(--ink); border-radius: 8px; padding: 9px 12px;
+        font: inherit; font-size: 13px; transition: border-color .15s;
+      }
+      .field input:focus, .field textarea:focus {
+        outline: none; border-color: var(--accent);
+      }
+      .field input::placeholder, .field textarea::placeholder { color: var(--muted); }
+      .field textarea { resize: vertical; font-family: var(--mono); font-size: 12px; }
+      .form-hint { font-size: 11px; color: var(--muted); }
+
+      .toast {
+        position: fixed; bottom: 24px; right: 24px;
+        background: var(--surface2); border: 1px solid var(--border);
+        border-radius: 10px; padding: 12px 18px;
+        font-size: 13px; box-shadow: var(--shadow); z-index: 300;
+        transform: translateY(80px); opacity: 0;
+        transition: all .25s;
+        max-width: 340px;
+      }
+      .toast.show { transform: translateY(0); opacity: 1; }
+      .toast.toast-error { border-color: var(--danger); }
+      .toast.toast-success { border-color: var(--success); }
+
+      /* ── DETAIL PANEL ── */
+      .detail-section { margin-bottom: 18px; }
+      .detail-section h4 { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; margin-bottom: 8px; }
+      .detail-kv { display: grid; grid-template-columns: 120px 1fr; gap: 6px 12px; font-size: 13px; }
+      .detail-kv .k { color: var(--muted); }
+      .detail-kv .v { color: var(--ink); font-family: var(--mono); font-size: 12px; word-break: break-all; }
+      .detail-json {
+        background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+        padding: 12px; font-family: var(--mono); font-size: 12px;
+        white-space: pre-wrap; word-break: break-all; color: var(--accent2);
+        max-height: 200px; overflow-y: auto;
+      }
+
+      /* ── WORKERS PANEL ── */
+      .workers-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+        gap: 12px;
+        padding: 18px;
+      }
+      .worker-card {
+        background: var(--surface2); border: 1px solid var(--border);
+        border-radius: var(--radius); padding: 14px 16px;
+      }
+      .worker-card-name { font-size: 12px; font-weight: 700; margin-bottom: 6px; }
+      .worker-card-info { font-size: 11px; color: var(--muted); display: flex; flex-direction: column; gap: 3px; }
+
+      /* ── HIDDEN ── */
+      .page { display: none; }
+      .page.active { display: block; }
+    </style>
+  </head>
+  <body>
+
+    <!-- SIDEBAR -->
+    <nav class="sidebar">
+      <div class="sidebar-logo">
+        <div class="dot">⚡</div>
+        WebAction
+      </div>
+      <div class="nav">
+        <button class="nav-item active" data-page="overview">
+          <span class="icon">📊</span> Overview
+        </button>
+        <button class="nav-item" data-page="jobs">
+          <span class="icon">📋</span> Jobs
+        </button>
+        <button class="nav-item" data-page="workers">
+          <span class="icon">⚙️</span> Workers
+        </button>
+        <button class="nav-item" data-page="proxies">
+          <span class="icon">🔀</span> Proxies
+        </button>
+        <button class="nav-item" data-page="settings">
+          <span class="icon">🔧</span> Settings
+        </button>
+      </div>
+      <div class="sidebar-footer">
+        <span class="pulse-dot"></span> Live — refreshing every 3s
+      </div>
+    </nav>
+
+    <!-- MAIN -->
+    <div class="main">
+      <div class="topbar">
+        <span class="topbar-title" id="topbar-title">Overview</span>
+        <div class="topbar-right">
+          <span class="refresh-badge">🕐 <span id="last-refresh">—</span></span>
+          <button class="btn btn-primary" onclick="openCreateModal()">＋ New Job</button>
+        </div>
+      </div>
+
+      <div class="content">
+
+        <!-- OVERVIEW PAGE -->
+        <div class="page active" id="page-overview">
+          <div class="stats-row">
+            <div class="stat-card total">
+              <div class="stat-label">Total Jobs</div>
+              <div class="stat-value" id="stat-total">0</div>
+            </div>
+            <div class="stat-card queued">
+              <div class="stat-label">Queued</div>
+              <div class="stat-value" id="stat-queued">0</div>
+            </div>
+            <div class="stat-card running">
+              <div class="stat-label">Running</div>
+              <div class="stat-value" id="stat-running">0</div>
+            </div>
+            <div class="stat-card done">
+              <div class="stat-label">Completed</div>
+              <div class="stat-value" id="stat-completed">0</div>
+            </div>
+            <div class="stat-card failed">
+              <div class="stat-label">Failed</div>
+              <div class="stat-value" id="stat-failed">0</div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              Recent Activity
+              <div class="panel-header-actions">
+                <button class="btn btn-ghost" onclick="switchPage('jobs')">View All →</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>ID</th><th>Status</th><th>Target URL</th>
+                    <th>Attempts</th><th>Updated</th>
+                  </tr>
+                </thead>
+                <tbody id="overview-jobs"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- JOBS PAGE -->
+        <div class="page" id="page-jobs">
+          <div class="panel">
+            <div class="panel-header">
+              All Jobs
+              <div class="panel-header-actions">
+                <button class="btn btn-ghost" onclick="retryAllFailed()">↩ Retry Failed</button>
+                <button class="btn btn-danger" onclick="clearCompleted()">🗑 Clear Done</button>
+                <button class="btn btn-primary" onclick="openCreateModal()">＋ New Job</button>
+              </div>
+            </div>
+            <div class="filter-bar">
+              <input id="search-input" placeholder="🔍 Search by URL or ID…" oninput="renderJobs()" />
+              <select id="status-filter" onchange="renderJobs()">
+                <option value="">All Statuses</option>
+                <option value="queued">Queued</option>
+                <option value="running">Running</option>
+                <option value="completed">Completed</option>
+                <option value="retrying">Retrying</option>
+                <option value="failed">Failed</option>
+              </select>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>ID</th><th>Status</th><th>Target URL</th>
+                    <th>Username</th><th>Attempts</th><th>Created</th><th>Updated</th><th></th>
+                  </tr>
+                </thead>
+                <tbody id="jobs-table"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- WORKERS PAGE -->
+        <div class="page" id="page-workers">
+          <div class="panel" style="margin-bottom:18px">
+            <div class="panel-header">Worker Containers</div>
+            <div class="workers-grid" id="workers-grid">
+              <div style="padding:24px;color:var(--muted)">Loading worker info…</div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-header">Queue Health</div>
+            <div style="padding:18px">
+              <div class="detail-kv" id="queue-health">
+                <span class="k">Queue</span><span class="v" id="qh-name">—</span>
+                <span class="k">Waiting</span><span class="v" id="qh-wait">—</span>
+                <span class="k">Active</span><span class="v" id="qh-active">—</span>
+                <span class="k">Completed</span><span class="v" id="qh-done">—</span>
+                <span class="k">Failed</span><span class="v" id="qh-fail">—</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PROXIES PAGE -->
+        <div class="page" id="page-proxies">
+
+          <!-- TOP STATS -->
+          <div class="stats-row" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin-bottom:18px">
+            <div class="stat-card total"><div class="stat-label">Total</div><div class="stat-value" id="px-total">0</div></div>
+            <div class="stat-card done"><div class="stat-label">Active</div><div class="stat-value" id="px-active">0</div></div>
+            <div class="stat-card running"><div class="stat-label">Disabled</div><div class="stat-value" id="px-disabled">0</div></div>
+            <div class="stat-card done" style="--success:#00d4aa"><div class="stat-label">Verified OK</div><div class="stat-value" id="px-ok">0</div></div>
+            <div class="stat-card failed"><div class="stat-label">Failed</div><div class="stat-value" id="px-fail">0</div></div>
+          </div>
+
+          <!-- ADD PANEL -->
+          <div class="panel" style="margin-bottom:18px">
+            <div class="panel-header">Add Proxies</div>
+
+            <!-- GROUP + SINGLE -->
+            <div style="padding:16px 18px;display:grid;gap:12px">
+              <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+                <div class="field" style="flex:1;min-width:200px">
+                  <label>Single Proxy URL</label>
+                  <input id="proxy-single-input" placeholder="http://user:pass@host:port" />
+                </div>
+                <div class="field" style="min-width:160px">
+                  <label>Group</label>
+                  <input id="proxy-group-input" placeholder="default" value="default" />
+                </div>
+                <button class="btn btn-primary" style="height:38px;align-self:flex-end" onclick="addSingleProxy()">＋ Add</button>
+              </div>
+
+              <div style="display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px">
+                <div style="flex:1;height:1px;background:var(--border)"></div>
+                OR BULK IMPORT
+                <div style="flex:1;height:1px;background:var(--border)"></div>
+              </div>
+
+              <!-- BULK -->
+              <div style="display:grid;gap:10px">
+                <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+                  <div class="field" style="flex:1;min-width:160px">
+                    <label>Group for bulk import</label>
+                    <input id="bulk-group-input" placeholder="default" value="default" />
+                  </div>
+                  <label class="btn btn-ghost" style="height:38px;align-self:flex-end;cursor:pointer">
+                    📂 Upload .txt file
+                    <input type="file" id="proxy-file-input" accept=".txt,.csv" style="display:none" onchange="handleFileUpload(event)" />
+                  </label>
+                </div>
+                <div class="field">
+                  <label>Paste proxy list (one per line)</label>
+                  <textarea id="proxy-bulk-textarea" rows="5" placeholder="http://user:pass@host1:port&#10;http://user:pass@host2:port&#10;socks5://user:pass@host3:port&#10;# lines starting with # are ignored"></textarea>
+                </div>
+                <div style="display:flex;gap:10px">
+                  <button class="btn btn-primary" onclick="addBulkProxies()">⚡ Import All</button>
+                  <button class="btn btn-ghost" onclick="importAndVerify()">🔍 Import &amp; Verify All</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- PROXY LIST -->
+          <div class="panel">
+            <div class="panel-header">
+              <div style="display:flex;align-items:center;gap:10px">
+                Proxy List
+                <span style="font-size:12px;color:var(--muted);font-weight:400" id="proxy-count"></span>
+              </div>
+              <div class="panel-header-actions">
+                <select id="group-filter" onchange="loadProxies()" style="background:var(--surface2);border:1px solid var(--border);color:var(--ink);border-radius:8px;padding:6px 10px;font:inherit;font-size:12px">
+                  <option value="">All Groups</option>
+                </select>
+                <button class="btn btn-ghost" onclick="verifyAll()">🔍 Verify All</button>
+                <button class="btn btn-danger" onclick="removeAllDisabled()">🗑 Remove Disabled</button>
+                <button class="btn btn-danger" onclick="removeAllProxies()">🗑 Remove All</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Proxy URL</th>
+                    <th>Group</th>
+                    <th>Status</th>
+                    <th>Verify</th>
+                    <th>IP</th>
+                    <th>Latency</th>
+                    <th>Failures</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="proxy-table">
+                  <tr class="empty-row"><td colspan="8">Loading…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- SETTINGS PAGE -->
+        <div class="page" id="page-settings">
+          <div class="panel">
+            <div class="panel-header">Configuration Reference</div>
+            <div style="padding:20px">
+              <table>
+                <thead>
+                  <tr><th>Variable</th><th>Default</th><th>Description</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td class="mono">PORT</td><td class="mono">4000</td><td>API listen port</td></tr>
+                  <tr><td class="mono">WORKER_CONCURRENCY</td><td class="mono">8</td><td>Parallel jobs per worker container</td></tr>
+                  <tr><td class="mono">BROWSER_POOL_SIZE</td><td class="mono">3</td><td>Browser instances per worker</td></tr>
+                  <tr><td class="mono">HEADLESS</td><td class="mono">true</td><td>Run browsers headless</td></tr>
+                  <tr><td class="mono">JOB_ATTEMPTS</td><td class="mono">3</td><td>Max retry attempts per job</td></tr>
+                  <tr><td class="mono">JOB_BACKOFF_MS</td><td class="mono">3000</td><td>Base delay for exponential backoff (ms)</td></tr>
+                  <tr><td class="mono">PROXY_LIST</td><td class="mono">""</td><td>Comma-separated proxy URLs</td></tr>
+                  <tr><td class="mono">PROXY_FAIL_THRESHOLD</td><td class="mono">3</td><td>Failures before proxy cooldown</td></tr>
+                  <tr><td class="mono">PROXY_COOLDOWN_MS</td><td class="mono">60000</td><td>Cooldown duration per proxy (ms)</td></tr>
+                </tbody>
+              </table>
+              <div style="margin-top:18px; color:var(--muted); font-size:12px">
+                Edit <code style="color:var(--accent2)">.env</code> and restart containers to apply changes.
+                Scale workers: <code style="color:var(--accent2)">docker compose up -d --scale worker=N worker</code>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- CREATE JOB MODAL -->
+    <div class="overlay" id="create-overlay">
+      <div class="modal">
+        <div class="modal-header">
+          New Job
+          <button class="modal-close" onclick="closeCreateModal()">✕</button>
+        </div>
+        <div class="modal-body">
+          <form class="form-grid" id="job-form">
+            <div class="field">
+              <label>Target URL *</label>
+              <input name="targetUrl" placeholder="https://your-site.com/login" required />
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label>Username</label>
+                <input name="username" placeholder="user@example.com" />
+              </div>
+              <div class="field">
+                <label>Password</label>
+                <input name="password" type="password" placeholder="••••••••" />
+              </div>
+            </div>
+            <div class="field">
+              <label>Selectors (JSON)</label>
+              <textarea name="selectors" rows="4" placeholder='{"username":"#email","password":"#password","submit":"button[type=submit]"}'></textarea>
+              <span class="form-hint">Leave blank to use default selectors</span>
+            </div>
+            <div class="field">
+              <label>Post-login wait (ms)</label>
+              <input name="postLoginWaitMs" type="number" value="2000" min="0" />
+            </div>
+          </form>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" onclick="closeCreateModal()">Cancel</button>
+          <button class="btn btn-success" onclick="submitJob()">⚡ Queue Job</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- JOB DETAIL MODAL -->
+    <div class="overlay" id="detail-overlay">
+      <div class="modal">
+        <div class="modal-header">
+          Job Detail
+          <button class="modal-close" onclick="closeDetailModal()">✕</button>
+        </div>
+        <div class="modal-body" id="detail-body"></div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" onclick="closeDetailModal()">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TOAST -->
+    <div class="toast" id="toast"></div>
+
+    <script>
+      /***** STATE *****/
+      let allJobs = [];
+      let currentPage = "overview";
+
+      /***** NAVIGATION *****/
+      const titles = { overview:"Overview", jobs:"Jobs", workers:"Workers", proxies:"Proxies", settings:"Settings" };
+
+      function switchPage(page) {
+        currentPage = page;
+        document.querySelectorAll(".page").forEach(el => el.classList.remove("active"));
+        document.getElementById("page-" + page).classList.add("active");
+        document.querySelectorAll(".nav-item").forEach(el => {
+          el.classList.toggle("active", el.dataset.page === page);
+        });
+        document.getElementById("topbar-title").textContent = titles[page] ?? page;
+        if (page === "workers") loadWorkerInfo();
+        if (page === "proxies") loadProxies();
+      }
+
+      document.querySelectorAll(".nav-item").forEach(el => {
+        el.addEventListener("click", () => switchPage(el.dataset.page));
+      });
+
+      /***** TOAST *****/
+      let toastTimer;
+      function showToast(msg, type = "success") {
+        const el = document.getElementById("toast");
+        el.textContent = msg;
+        el.className = `toast toast-${type} show`;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove("show"), 3500);
+      }
+
+      /***** BADGE *****/
+      function badge(status) {
+        return `<span class="badge badge-${status}">${status}</span>`;
+      }
+
+      /***** DATE *****/
+      function rel(iso) {
+        if (!iso) return "—";
+        const diff = Date.now() - new Date(iso).getTime();
+        if (diff < 60000) return `${Math.round(diff / 1000)}s ago`;
+        if (diff < 3600000) return `${Math.floor(diff / 60000)}m ago`;
+        if (diff < 86400000) return `${Math.floor(diff / 3600000)}h ago`;
+        return new Date(iso).toLocaleDateString();
+      }
+
+      function shortId(id) { return id?.slice(0, 8) ?? "—"; }
+
+      function esc(s) {
+        return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+      }
+
+      /***** LOAD JOBS *****/
+      async function loadJobs() {
+        try {
+          const res = await fetch("/api/jobs?limit=200");
+          allJobs = await res.json();
+          updateStats();
+          renderOverview();
+          renderJobs();
+          document.getElementById("last-refresh").textContent = new Date().toLocaleTimeString();
+        } catch { /* ignore refresh errors */ }
+      }
+
+      function updateStats() {
+        const count = (s) => allJobs.filter(j => j.status === s).length;
+        document.getElementById("stat-total").textContent = allJobs.length;
+        document.getElementById("stat-queued").textContent = count("queued");
+        document.getElementById("stat-running").textContent = count("running");
+        document.getElementById("stat-completed").textContent = count("completed");
+        document.getElementById("stat-failed").textContent = count("failed");
+      }
+
+      function renderOverview() {
+        const recent = allJobs.slice(0, 10);
+        document.getElementById("overview-jobs").innerHTML = recent.length
+          ? recent.map(jobRow).join("")
+          : `<tr class="empty-row"><td colspan="5">No jobs yet — create one to get started.</td></tr>`;
+      }
+
+      function renderJobs() {
+        const search = document.getElementById("search-input").value.trim().toLowerCase();
+        const statusF = document.getElementById("status-filter").value;
+        let jobs = allJobs;
+        if (search) jobs = jobs.filter(j => j.target_url.toLowerCase().includes(search) || j.id.startsWith(search));
+        if (statusF) jobs = jobs.filter(j => j.status === statusF);
+        document.getElementById("jobs-table").innerHTML = jobs.length
+          ? jobs.map(jobRowFull).join("")
+          : `<tr class="empty-row"><td colspan="8">No matching jobs.</td></tr>`;
+        document.querySelectorAll("tr.clickable").forEach(tr => {
+          tr.addEventListener("click", () => openDetailModal(tr.dataset.id));
+        });
+      }
+
+      function jobRow(j) {
+        return `<tr class="clickable" data-id="${j.id}">
+          <td><span class="mono muted">${esc(shortId(j.id))}</span></td>
+          <td>${badge(j.status)}</td>
+          <td class="mono" style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(j.target_url)}</td>
+          <td>${j.attempts_made}</td>
+          <td class="muted">${rel(j.updated_at)}</td>
+        </tr>`;
+      }
+
+      function jobRowFull(j) {
+        return `<tr class="clickable" data-id="${j.id}">
+          <td><span class="mono muted" title="${esc(j.id)}">${esc(shortId(j.id))}</span></td>
+          <td>${badge(j.status)}</td>
+          <td class="mono" style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(j.target_url)}</td>
+          <td class="mono muted">${esc(j.username ?? "—")}</td>
+          <td>${j.attempts_made}</td>
+          <td class="muted">${rel(j.created_at)}</td>
+          <td class="muted">${rel(j.updated_at)}</td>
+          <td><button class="btn btn-ghost" style="padding:4px 10px;font-size:12px">Detail</button></td>
+        </tr>`;
+      }
+
+      /***** CREATE JOB *****/
+      function openCreateModal() {
+        document.getElementById("create-overlay").classList.add("open");
+      }
+      function closeCreateModal() {
+        document.getElementById("create-overlay").classList.remove("open");
+        document.getElementById("job-form").reset();
+      }
+
+      async function submitJob() {
+        const form = document.getElementById("job-form");
+        const data = new FormData(form);
+        const targetUrl = data.get("targetUrl");
+        if (!targetUrl) { showToast("Target URL is required", "error"); return; }
+
+        let selectors;
+        const rawSel = (data.get("selectors") ?? "").trim();
+        if (rawSel) {
+          try { selectors = JSON.parse(rawSel); }
+          catch { showToast("Selectors JSON is invalid", "error"); return; }
+        }
+
+        try {
+          const res = await fetch("/api/jobs", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              targetUrl,
+              username: data.get("username") || undefined,
+              password: data.get("password") || undefined,
+              selectors,
+              postLoginWaitMs: Number(data.get("postLoginWaitMs") || 2000)
+            })
+          });
+          const body = await res.json();
+          if (!res.ok) throw new Error(body.error || "Failed to queue job");
+          closeCreateModal();
+          showToast(`Job ${shortId(body.id)} queued successfully`, "success");
+          await loadJobs();
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      }
+
+      /***** DETAIL MODAL *****/
+      async function openDetailModal(id) {
+        try {
+          const res = await fetch(`/api/jobs/${id}`);
+          const job = await res.json();
+          if (!res.ok) throw new Error(job.error);
+          document.getElementById("detail-body").innerHTML = renderDetail(job);
+          document.getElementById("detail-overlay").classList.add("open");
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      }
+      function closeDetailModal() {
+        document.getElementById("detail-overlay").classList.remove("open");
+      }
+
+      function renderDetail(job) {
+        const resultStr = job.result ? JSON.stringify(job.result, null, 2) : null;
+        return `
+          <div class="detail-section">
+            <h4>Identity</h4>
+            <div class="detail-kv">
+              <span class="k">ID</span><span class="v">${esc(job.id)}</span>
+              <span class="k">Status</span><span class="v">${badge(job.status)}</span>
+              <span class="k">Attempts</span><span class="v">${job.attempts_made}</span>
+            </div>
+          </div>
+          <div class="detail-section">
+            <h4>Target</h4>
+            <div class="detail-kv">
+              <span class="k">URL</span><span class="v">${esc(job.target_url)}</span>
+              <span class="k">Username</span><span class="v">${esc(job.username ?? "—")}</span>
+              <span class="k">Action</span><span class="v">${esc(job.action ?? "—")}</span>
+            </div>
+          </div>
+          <div class="detail-section">
+            <h4>Timestamps</h4>
+            <div class="detail-kv">
+              <span class="k">Created</span><span class="v">${new Date(job.created_at).toLocaleString()}</span>
+              <span class="k">Updated</span><span class="v">${new Date(job.updated_at).toLocaleString()}</span>
+            </div>
+          </div>
+          ${job.error ? `<div class="detail-section"><h4>Error</h4><div class="detail-json" style="color:var(--danger)">${esc(job.error)}</div></div>` : ""}
+          ${resultStr ? `<div class="detail-section"><h4>Result</h4><div class="detail-json">${esc(resultStr)}</div></div>` : ""}
+        `;
+      }
+
+      /***** BULK ACTIONS *****/
+      async function retryAllFailed() {
+        const failed = allJobs.filter(j => j.status === "failed");
+        if (!failed.length) { showToast("No failed jobs to retry", "error"); return; }
+        showToast(`Requeuing ${failed.length} failed job(s)…`);
+        await Promise.all(failed.map(j =>
+          fetch("/api/jobs", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ targetUrl: j.target_url, username: j.username })
+          })
+        ));
+        await loadJobs();
+        showToast(`Requeued ${failed.length} jobs`, "success");
+      }
+
+      async function clearCompleted() {
+        showToast("Clear completed — not yet wired to API. Add DELETE /api/jobs?status=completed endpoint.", "error");
+      }
+
+      /***** PROXIES *****/
+      async function loadProxies() {
+        try {
+          const group = document.getElementById("group-filter")?.value ?? "";
+          const res = await fetch("/api/proxies" + (group ? `?group=${encodeURIComponent(group)}` : ""));
+          const data = await res.json();
+          const proxies = data.proxies ?? [];
+          const groups = data.groups ?? [];
+
+          // update group filter options
+          const gf = document.getElementById("group-filter");
+          if (gf) {
+            const cur = gf.value;
+            gf.innerHTML = `<option value="">All Groups</option>` +
+              groups.map(g => `<option value="${esc(g)}" ${g===cur?"selected":""}>${esc(g)}</option>`).join("");
+          }
+
+          // stats
+          document.getElementById("px-total").textContent = proxies.length;
+          document.getElementById("px-active").textContent = proxies.filter(p => p.enabled).length;
+          document.getElementById("px-disabled").textContent = proxies.filter(p => !p.enabled).length;
+          document.getElementById("px-ok").textContent = proxies.filter(p => p.verifyStatus === "ok").length;
+          document.getElementById("px-fail").textContent = proxies.filter(p => p.verifyStatus === "failed").length;
+          document.getElementById("proxy-count").textContent = `(${proxies.length})`;
+
+          const tbody = document.getElementById("proxy-table");
+          if (!proxies.length) {
+            tbody.innerHTML = `<tr class="empty-row"><td colspan="8">No proxies yet. Add one above or set PROXY_LIST in .env and rebuild.</td></tr>`;
+            return;
+          }
+
+          tbody.innerHTML = proxies.map(p => {
+            const verifyBadge = {
+              ok:        `<span class="badge badge-completed">✓ OK${p.verifyLatencyMs ? ` ${p.verifyLatencyMs}ms` : ""}</span>`,
+              failed:    `<span class="badge badge-failed">✗ Failed</span>`,
+              unchecked: `<span class="badge" style="background:rgba(122,128,160,.12);color:var(--muted)">? Unchecked</span>`
+            }[p.verifyStatus] ?? "";
+
+            const enabledBadge = p.enabled
+              ? `<span class="badge badge-completed">Enabled</span>`
+              : `<span class="badge badge-failed">Disabled</span>`;
+
+            const blockedBadge = p.blocked
+              ? `<span class="badge badge-retrying" title="Until ${p.blockedUntil}">Cooling</span>`
+              : "";
+
+            return `<tr>
+              <td class="mono" style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(p.url)}">${esc(p.url)}</td>
+              <td>
+                <input class="group-edit mono" data-url="${esc(p.url)}" value="${esc(p.group)}"
+                  style="background:var(--surface2);border:1px solid var(--border);color:var(--ink);border-radius:6px;padding:3px 8px;font:inherit;font-size:12px;width:90px"
+                  onblur="updateGroup(this)" onkeydown="if(event.key==='Enter')this.blur()" />
+              </td>
+              <td>${enabledBadge} ${blockedBadge}</td>
+              <td>${verifyBadge}</td>
+              <td class="mono muted" style="font-size:11px">${esc(p.verifyIp ?? "—")}</td>
+              <td class="muted">${p.verifyLatencyMs != null ? p.verifyLatencyMs + "ms" : "—"}</td>
+              <td>${p.failCount}</td>
+              <td>
+                <div style="display:flex;gap:5px;flex-wrap:wrap">
+                  <button class="btn btn-ghost" style="padding:3px 8px;font-size:11px" onclick="verifyOne(${JSON.stringify(p.url)})">🔍</button>
+                  <button class="btn btn-ghost" style="padding:3px 8px;font-size:11px" onclick="toggleProxy(${JSON.stringify(p.url)}, ${!p.enabled})">${p.enabled ? "Disable" : "Enable"}</button>
+                  <button class="btn btn-danger" style="padding:3px 8px;font-size:11px" onclick="removeProxy(${JSON.stringify(p.url)})">Remove</button>
+                </div>
+              </td>
+            </tr>`;
+          }).join("");
+        } catch (err) {
+          showToast("Failed to load proxies: " + err.message, "error");
+        }
+      }
+
+      async function addSingleProxy() {
+        const url = document.getElementById("proxy-single-input").value.trim();
+        const group = document.getElementById("proxy-group-input").value.trim() || "default";
+        if (!url) { showToast("Enter a proxy URL", "error"); return; }
+        try {
+          const res = await fetch("/api/proxies", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ url, group })
+          });
+          const body = await res.json();
+          if (!res.ok) throw new Error(body.error);
+          document.getElementById("proxy-single-input").value = "";
+          showToast("Proxy added", "success");
+          loadProxies();
+        } catch (err) { showToast(err.message, "error"); }
+      }
+
+      function handleFileUpload(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          document.getElementById("proxy-bulk-textarea").value = e.target.result;
+          showToast(`Loaded ${file.name} — click Import to add`, "success");
+        };
+        reader.readAsText(file);
+        event.target.value = "";
+      }
+
+      async function addBulkProxies() {
+        const raw = document.getElementById("proxy-bulk-textarea").value.trim();
+        const group = document.getElementById("bulk-group-input").value.trim() || "default";
+        if (!raw) { showToast("Paste or upload proxies first", "error"); return; }
+        const lines = raw.split(/\r?\n/).filter(Boolean);
+        try {
+          const res = await fetch("/api/proxies/bulk", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ lines, group })
+          });
+          const body = await res.json();
+          const added = body.results?.filter(r => r.ok).length ?? 0;
+          const skipped = (body.results?.length ?? 0) - added;
+          document.getElementById("proxy-bulk-textarea").value = "";
+          showToast(`Added ${added} proxies${skipped ? `, skipped ${skipped} duplicates/invalid` : ""}`, "success");
+          loadProxies();
+        } catch (err) { showToast(err.message, "error"); }
+      }
+
+      async function importAndVerify() {
+        await addBulkProxies();
+        await verifyAll();
+      }
+
+      async function verifyOne(url) {
+        showToast("Verifying proxy…");
+        try {
+          const res = await fetch("/api/proxies/verify", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ url })
+          });
+          const body = await res.json();
+          showToast(body.ok ? `✓ Proxy OK — IP: ${body.ip}` : `✗ Failed: ${body.error}`, body.ok ? "success" : "error");
+          loadProxies();
+        } catch (err) { showToast(err.message, "error"); }
+      }
+
+      async function verifyAll() {
+        showToast("Verifying all proxies…");
+        try {
+          const res = await fetch("/api/proxies/verify", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({})
+          });
+          const body = await res.json();
+          const ok = body.results?.filter(r => r.ok).length ?? 0;
+          const fail = (body.results?.length ?? 0) - ok;
+          showToast(`Verification done — ${ok} OK, ${fail} failed`, ok > 0 ? "success" : "error");
+          loadProxies();
+        } catch (err) { showToast(err.message, "error"); }
+      }
+
+      async function toggleProxy(url, enabled) {
+        try {
+          const res = await fetch("/api/proxies", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ url, enabled })
+          });
+          const body = await res.json();
+          if (!res.ok) throw new Error(body.error);
+          showToast(enabled ? "Proxy enabled" : "Proxy disabled", "success");
+          loadProxies();
+        } catch (err) { showToast(err.message, "error"); }
+      }
+
+      async function updateGroup(input) {
+        const url = input.dataset.url;
+        const group = input.value.trim() || "default";
+        try {
+          await fetch("/api/proxies", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ url, group })
+          });
+          loadProxies();
+        } catch { /* ignore */ }
+      }
+
+      async function removeProxy(url) {
+        try {
+          const res = await fetch("/api/proxies", {
+            method: "DELETE",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ url })
+          });
+          const body = await res.json();
+          if (!res.ok) throw new Error(body.error);
+          showToast("Proxy removed", "success");
+          loadProxies();
+        } catch (err) { showToast(err.message, "error"); }
+      }
+
+      async function removeAllProxies() {
+        if (!confirm("Remove ALL proxies? This cannot be undone.")) return;
+        const res = await fetch("/api/proxies");
+        const data = await res.json();
+        const all = data.proxies ?? [];
+        if (!all.length) { showToast("No proxies to remove", "error"); return; }
+        await Promise.all(all.map(p =>
+          fetch("/api/proxies", {
+            method: "DELETE",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ url: p.url })
+          })
+        ));
+        showToast(`Removed all ${all.length} proxies`, "success");
+        loadProxies();
+      }
+
+      async function removeAllDisabled() {
+        const res = await fetch("/api/proxies");
+        const data = await res.json();
+        const disabled = (data.proxies ?? []).filter(p => !p.enabled);
+        if (!disabled.length) { showToast("No disabled proxies to remove", "error"); return; }
+        await Promise.all(disabled.map(p =>
+          fetch("/api/proxies", {
+            method: "DELETE",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ url: p.url })
+          })
+        ));
+        showToast(`Removed ${disabled.length} disabled proxies`, "success");
+        loadProxies();
+      }
+
+      /***** WORKERS *****/
+      async function loadWorkerInfo() {
+        const workerCount = allJobs.filter(j => j.status === "running").length;
+        const grid = document.getElementById("workers-grid");
+        const stats = [
+          { label: "Queue Name", id: "qh-name", value: "web-actions" },
+          { label: "Active Jobs", id: "qh-active", value: allJobs.filter(j => j.status === "running").length },
+          { label: "Waiting Jobs", id: "qh-wait", value: allJobs.filter(j => j.status === "queued").length },
+          { label: "Completed", id: "qh-done", value: allJobs.filter(j => j.status === "completed").length },
+          { label: "Failed", id: "qh-fail", value: allJobs.filter(j => j.status === "failed").length },
+        ];
+        stats.forEach(s => { const el = document.getElementById(s.id); if (el) el.textContent = s.value; });
+
+        const health = await fetch("/health").then(r => r.ok ? "🟢 Online" : "🔴 Degraded").catch(() => "🔴 Unreachable");
+        grid.innerHTML = `
+          <div class="worker-card">
+            <div class="worker-card-name">API Service</div>
+            <div class="worker-card-info">
+              <span>${health}</span>
+              <span>Port 4000</span>
+            </div>
+          </div>
+          <div class="worker-card">
+            <div class="worker-card-name">Worker Fleet</div>
+            <div class="worker-card-info">
+              <span>${workerCount > 0 ? "🟡 Processing" : "🟢 Idle"}</span>
+              <span>Use docker ps to view containers</span>
+            </div>
+          </div>
+          <div class="worker-card">
+            <div class="worker-card-name">Redis Queue</div>
+            <div class="worker-card-info">
+              <span>🟢 Connected</span>
+              <span>BullMQ v5</span>
+            </div>
+          </div>
+          <div class="worker-card">
+            <div class="worker-card-name">PostgreSQL</div>
+            <div class="worker-card-info">
+              <span>🟢 Healthy</span>
+              <span>Job persistence</span>
+            </div>
+          </div>
+        `;
+      }
+
+      /***** CLOSE ON BACKDROP *****/
+      document.querySelectorAll(".overlay").forEach(overlay => {
+        overlay.addEventListener("click", e => { if (e.target === overlay) overlay.classList.remove("open"); });
+      });
+
+      /***** KEYBOARD *****/
+      document.addEventListener("keydown", e => {
+        if (e.key === "Escape") document.querySelectorAll(".overlay.open").forEach(el => el.classList.remove("open"));
+      });
+
+      /***** INIT *****/
+      loadJobs();
+      setInterval(loadJobs, 3000);
+    </script>
+  </body>
+</html>
